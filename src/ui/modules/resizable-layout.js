@@ -31,7 +31,8 @@ function loadPersisted() {
     // Migrate an older single `rowTopPct` value into both left and right.
     const legacyRow = clampPct(Number(parsed.rowTopPct));
     const left = clampPct(Number(parsed.rowTopLeftPct));
-    const right = clampPct(Number(parsed.rowTopRightPct));
+    const right =
+      parsed.rowTopRightPct == null ? null : clampPct(Number(parsed.rowTopRightPct));
     return {
       colLeftPct: col ?? DEFAULT_COL_LEFT_PCT,
       rowTopLeftPct: left ?? legacyRow ?? DEFAULT_ROW_TOP_PCT,
@@ -56,12 +57,16 @@ export function createResizableLayout({
   rowDividerRightEl,
   // Height (px) the content below the right row divider needs at least.
   minBottomRightPx = null,
+  // Height (px) at which the console controls reach their largest size. Until
+  // the user drags the right divider, the console gets exactly this height.
+  idealBottomRightPx = null,
   onResize,
 }) {
   const persisted = loadPersisted();
   let colLeftPct = persisted?.colLeftPct ?? DEFAULT_COL_LEFT_PCT;
   let rowTopLeftPct = persisted?.rowTopLeftPct ?? DEFAULT_ROW_TOP_PCT;
   let rowTopRightPct = persisted?.rowTopRightPct ?? DEFAULT_ROW_TOP_PCT;
+  let autoRight = persisted?.rowTopRightPct == null;
 
   // Largest top share that still leaves the bottom content its full height.
   function maxRowTopRightPct() {
@@ -102,6 +107,7 @@ export function createResizableLayout({
       axis: "row",
       get: () => rowTopRightPct,
       set: (v) => {
+        autoRight = false;
         rowTopRightPct = clampRight(v);
       },
       max: maxRowTopRightPct,
@@ -123,7 +129,11 @@ export function createResizableLayout({
     try {
       localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ colLeftPct, rowTopLeftPct, rowTopRightPct }),
+        JSON.stringify({
+          colLeftPct,
+          rowTopLeftPct,
+          rowTopRightPct: autoRight ? null : rowTopRightPct,
+        }),
       );
     } catch {
       /* storage disabled / quota — ignore */
@@ -201,6 +211,10 @@ export function createResizableLayout({
 
   // The window or the console content may change size: re-check the limit.
   function reclamp() {
+    const height = rightColEl.getBoundingClientRect().height;
+    if (autoRight && idealBottomRightPx && height > 0) {
+      rowTopRightPct = 100 - ((idealBottomRightPx() + DIVIDER_PX) / height) * 100;
+    }
     const clamped = clampRight(rowTopRightPct);
     if (clamped !== rowTopRightPct) rowTopRightPct = clamped;
     apply();

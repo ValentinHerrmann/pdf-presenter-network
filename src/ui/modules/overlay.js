@@ -5,6 +5,8 @@ const GLOW_COLOR = "#fde047";
 // How long laser positions stay visible as a fading trail.
 const TRAIL_MS = 320;
 const LASER_RADIUS = 8;
+const HIGHLIGHT_WIDTH = 22;
+const HIGHLIGHT_ALPHA = 0.4;
 
 function clamp(value) {
   return Math.max(0, Math.min(1, value));
@@ -34,11 +36,14 @@ function drawStroke(ctx, stroke, width, height) {
   for (const point of stroke.points.slice(1)) {
     ctx.lineTo(point.x * width, point.y * height);
   }
+  ctx.save();
+  if (stroke.highlight) ctx.globalAlpha *= HIGHLIGHT_ALPHA;
   ctx.strokeStyle = stroke.color;
   ctx.lineWidth = stroke.width;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   ctx.stroke();
+  ctx.restore();
 }
 
 export function createOverlay({
@@ -47,6 +52,7 @@ export function createOverlay({
   interactive = false,
   getTool = () => "pen",
   getPenColor = () => "#2563eb",
+  getHighlightColor = () => "#facc15",
   getStrokes = () => [],
   onStroke = () => {},
   onErase = () => {},
@@ -84,7 +90,13 @@ export function createOverlay({
     const height = canvas.clientHeight;
     context.clearRect(0, 0, width, height);
     const now = performance.now();
-    for (const stroke of getStrokes()) {
+    // Marker ink goes beneath pen ink so text stays readable.
+    const strokes = getStrokes();
+    const ordered = [
+      ...strokes.filter((stroke) => stroke.highlight),
+      ...strokes.filter((stroke) => !stroke.highlight),
+    ];
+    for (const stroke of ordered) {
       const start = glowing.get(stroke.id);
       if (start === undefined) drawStroke(context, stroke, width, height);
       else drawGlowingStroke(stroke, (now - start) / GLOW_MS, width, height);
@@ -224,13 +236,15 @@ export function createOverlay({
       activeStroke = { erase: true, point };
       return;
     }
+    const highlight = getTool() === "highlighter";
     activeStroke = {
       erase: false,
       stroke: {
         id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
         points: [point],
-        color: getPenColor(),
-        width: 4,
+        color: highlight ? getHighlightColor() : getPenColor(),
+        width: highlight ? HIGHLIGHT_WIDTH : 4,
+        ...(highlight ? { highlight: true } : {}),
       },
     };
     onStroke(activeStroke.stroke);
@@ -297,6 +311,7 @@ export function createOverlay({
   function detectScribble(stroke) {
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
+    if (stroke.highlight) return;
     if (!isScribble(stroke.points, width, height)) return;
     const targets = findScribbleTargets(stroke, getStrokes(), width, height);
     if (targets.length > 0) onScribbleErase(stroke.id, targets);

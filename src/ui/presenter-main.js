@@ -95,6 +95,7 @@ export async function initPresenter() {
   const annotations = createAnnotationStore({ labels: pageLabels });
   let selectedTool = "link";
   let penColor = "#2563eb";
+  let highlightColor = "#facc15";
   let laserColor = "#2563eb";
   let overlay;
   let linkLayer;
@@ -162,6 +163,7 @@ export async function initPresenter() {
     interactive: true,
     getTool: () => selectedTool,
     getPenColor: () => penColor,
+    getHighlightColor: () => highlightColor,
     // Visible ink may live on other pages (label / all modes); new ink is
     // stored on the current page, erasing goes to the page that owns it.
     getStrokes: () => annotations.visible(currentSlide),
@@ -294,6 +296,7 @@ export async function initPresenter() {
       const color = button.dataset.color;
       if (color && selectedTool === "pen") penColor = color;
       if (color && selectedTool === "laser") laserColor = color;
+      if (color && selectedTool === "highlighter") highlightColor = color;
       for (const candidate of toolButtons) {
         const active = candidate === button;
         candidate.classList.toggle("active", active);
@@ -544,6 +547,7 @@ export async function initPresenter() {
     rightColEl: document.querySelector(".col-right"),
     rowDividerRightEl: document.getElementById("divider-row-right"),
     minBottomRightPx: () => consoleScale?.minHeight() ?? 0,
+    idealBottomRightPx: () => consoleScale?.idealHeight() ?? 0,
     onResize: () => {
       show(currentSlide);
       overlay.resize();

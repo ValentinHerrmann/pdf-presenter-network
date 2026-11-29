@@ -23,6 +23,8 @@ interface Stroke {
   points: Point[];
   color: string;
   width: number;
+  /** Translucent marker ink, drawn beneath pen ink. */
+  highlight?: boolean;
 }
 
 interface SyncState {
@@ -55,12 +57,13 @@ interface ClientMessage {
   points?: unknown;
   color?: unknown;
   width?: unknown;
+  highlight?: unknown;
   scale?: unknown;
   offsetX?: unknown;
   offsetY?: unknown;
 }
 
-const LASER_COLORS = new Set(["#2563eb", "#dc2626", "#16a34a"]);
+const LASER_COLORS = new Set(["#2563eb", "#dc2626", "#16a34a", "#f59e0b"]);
 
 const MAX_STROKE_POINTS = 10_000;
 const MAX_STROKES_PER_SLIDE = 2_000;
@@ -275,6 +278,7 @@ export function attachSyncServer(server: Server): SyncServer {
             points: message.points,
             color: message.color,
             width: message.width,
+            ...(message.highlight === true ? { highlight: true } : {}),
           };
           const index = strokes.findIndex((item) => item.id === message.id);
           if (index >= 0) strokes[index] = stroke;
