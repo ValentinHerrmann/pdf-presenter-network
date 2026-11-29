@@ -22,6 +22,19 @@ function nextMessage(socket: WebSocket): Promise<Record<string, unknown>> {
   });
 }
 
+/** Resolves with the first message of `type`, skipping others. */
+function messageOfType(socket: WebSocket, type: string): Promise<Record<string, unknown>> {
+  return new Promise((resolve) => {
+    const onMessage = (data: WebSocket.RawData) => {
+      const message = JSON.parse(data.toString()) as Record<string, unknown>;
+      if (message.type !== type) return;
+      socket.off("message", onMessage);
+      resolve(message);
+    };
+    socket.on("message", onMessage);
+  });
+}
+
 async function openSocket(port: number): Promise<WebSocket> {
   const socket = new WebSocket(`ws://127.0.0.1:${port}/`);
   await new Promise<void>((resolve, reject) => {
@@ -34,6 +47,25 @@ async function openSocket(port: number): Promise<WebSocket> {
 afterEach(async () => {
   while (resources.length > 0) await resources.pop()?.();
 });
+
+async function startSync() {
+  const sync = { current: null as ReturnType<typeof attachSyncServer> | null };
+  const httpServer = createServer((req, res) => {
+    const url = new URL(req.url ?? "/", "http://localhost");
+    void sync.current!.handleHttp(req, res, url).then((result) => {
+      if (result === "skip") res.writeHead(404).end();
+    });
+  });
+  sync.current = attachSyncServer(httpServer);
+  await new Promise<void>((resolve) => httpServer.listen(0, "127.0.0.1", resolve));
+  const address = httpServer.address();
+  if (!address || typeof address === "string") throw new Error("Server did not bind");
+  resources.push(async () => {
+    await sync.current!.stop();
+    await new Promise<void>((resolve) => httpServer.close(() => resolve()));
+  });
+  return { port: address.port };
+}
 
 describe("WebSocket sync relay", () => {
   it("sends snapshots and relays presenter state to audiences", async () => {
@@ -74,10 +106,64 @@ describe("WebSocket sync relay", () => {
       slide: 3,
     });
 
-    audience.send(JSON.stringify({ type: "slide", slide: 1 }));
+    presenter.close();
+    audience.close();
+  });
+
+  it("lets audiences change slides unless the presenter disallows it or froze", async () => {
+    const { port } = await startSync();
+    const presenter = await openSocket(port);
+    presenter.send(JSON.stringify({ type: "hello", role: "presenter" }));
+    expect(await nextMessage(presenter)).toMatchObject({ type: "snapshot", audienceNav: true });
+    const audience = await openSocket(port);
+    audience.send(JSON.stringify({ type: "hello", role: "audience" }));
+    await nextMessage(audience);
+
+    audience.send(JSON.stringify({ type: "slide", slide: 4 }));
+    await expect(nextMessage(presenter)).resolves.toEqual({ type: "slide", slide: 4, by: "audience" });
+
+    // Audiences may only change slides.
+    audience.send(JSON.stringify({ type: "black", value: true }));
+    presenter.send(JSON.stringify({ type: "freeze", value: true }));
+    await expect(nextMessage(presenter)).resolves.toEqual({ type: "freeze", value: true });
+    audience.send(JSON.stringify({ type: "slide", slide: 5 }));
+    presenter.send(JSON.stringify({ type: "freeze", value: false }));
+    await expect(nextMessage(presenter)).resolves.toEqual({ type: "freeze", value: false });
+
+    const navOff = messageOfType(audience, "audience-nav");
+    presenter.send(JSON.stringify({ type: "audience-nav", value: false }));
+    await expect(navOff).resolves.toEqual({ type: "audience-nav", value: false });
+    audience.send(JSON.stringify({ type: "slide", slide: 6 }));
+    const snapshot = messageOfType(audience, "snapshot");
+    audience.send(JSON.stringify({ type: "hello", role: "audience" }));
+    await expect(snapshot).resolves.toMatchObject({
+      type: "snapshot",
+      slide: 4,
+      black: false,
+      audienceNav: false,
+    });
 
     presenter.close();
     audience.close();
+  });
+
+  it("erases several strokes at once", async () => {
+    const { port } = await startSync();
+    const presenter = await openSocket(port);
+    presenter.send(JSON.stringify({ type: "hello", role: "presenter" }));
+    await nextMessage(presenter);
+    for (const id of ["a", "b", "c"]) {
+      presenter.send(
+        JSON.stringify({ type: "stroke", id, slide: 2, points: [{ x: 0.1, y: 0.1 }], color: "#000", width: 4 }),
+      );
+      await nextMessage(presenter);
+    }
+    presenter.send(JSON.stringify({ type: "erase-strokes", slide: 2, ids: ["a", "c"] }));
+    await expect(nextMessage(presenter)).resolves.toEqual({ type: "erase-strokes", slide: 2, ids: ["a", "c"] });
+    presenter.send(JSON.stringify({ type: "hello", role: "presenter" }));
+    const snap = await nextMessage(presenter);
+    expect((snap.strokes as Record<string, Array<{ id: string }>>)["2"].map((s) => s.id)).toEqual(["b"]);
+    presenter.close();
   });
   it("restores strokes to a reconnecting presenter and clears them on reset", async () => {
     const httpServer = createServer();
@@ -248,6 +334,19 @@ describe("HTTP long-poll sync fallback", () => {
       events: Array<Record<string, unknown>>;
     };
     expect(stale.events).toEqual([expect.objectContaining({ type: "snapshot", slide: 3 })]);
+
+    const postAs = (body: object) =>
+      fetch(base, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    await postAs({ role: "audience", type: "black", value: true });
+    await postAs({ role: "audience", type: "slide", slide: 5 });
+    await postAs({ type: "audience-nav", value: false });
+    await postAs({ role: "audience", type: "slide", slide: 6 });
+    const after = (await (await fetch(`${base}?since=999`)).json()) as {
+      events: Array<Record<string, unknown>>;
+    };
+    expect(after.events).toEqual([
+      expect.objectContaining({ type: "snapshot", slide: 5, black: false, audienceNav: false }),
+    ]);
 
     audience.close();
   });

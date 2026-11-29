@@ -1,3 +1,8 @@
+import { findScribbleTargets, isScribble } from "./scribble.js";
+
+const GLOW_MS = 550;
+const GLOW_COLOR = "#fde047";
+
 function clamp(value) {
   return Math.max(0, Math.min(1, value));
 }
@@ -35,8 +40,13 @@ export function createOverlay({
   onStroke = () => {},
   onErase = () => {},
   onLaser = () => {},
+  onScribbleErase = () => {},
+  onStrokeEnd = () => {},
 }) {
   const context = overlay.getContext("2d");
+  // Stroke id → glow start time, for strokes about to be erased.
+  const glowing = new Map();
+  let glowFrame = null;
   let activeStroke = null;
   let activePointerId = null;
   let laser = null;
@@ -59,8 +69,46 @@ export function createOverlay({
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
     context.clearRect(0, 0, width, height);
-    for (const stroke of getStrokes()) drawStroke(context, stroke, width, height);
+    const now = performance.now();
+    for (const stroke of getStrokes()) {
+      const start = glowing.get(stroke.id);
+      if (start === undefined) drawStroke(context, stroke, width, height);
+      else drawGlowingStroke(stroke, (now - start) / GLOW_MS, width, height);
+    }
     if (laser) drawLaser(laser);
+  }
+
+  // Bright halo that pulses once while the stroke fades out.
+  function drawGlowingStroke(stroke, progress, width, height) {
+    const t = Math.min(1, Math.max(0, progress));
+    context.save();
+    context.globalAlpha = 1 - t * t;
+    context.shadowColor = GLOW_COLOR;
+    context.shadowBlur = 10 + 14 * Math.sin(Math.PI * Math.min(1, t * 1.6));
+    drawStroke(context, { ...stroke, width: stroke.width + 6, color: GLOW_COLOR }, width, height);
+    context.shadowBlur = 0;
+    drawStroke(context, { ...stroke, color: "#ffffff" }, width, height);
+    context.restore();
+  }
+
+  function animateGlow() {
+    glowFrame = null;
+    redraw();
+    if (glowing.size > 0) glowFrame = window.requestAnimationFrame(animateGlow);
+  }
+
+  /** Let the strokes glow and fade, then call `onDone` to remove them. */
+  function flash(ids, onDone = () => {}) {
+    const start = performance.now();
+    for (const id of ids) glowing.set(id, start);
+    if (glowFrame === null) glowFrame = window.requestAnimationFrame(animateGlow);
+    window.setTimeout(() => {
+      for (const id of ids) {
+        if (glowing.get(id) === start) glowing.delete(id);
+      }
+      onDone();
+      redraw();
+    }, GLOW_MS);
   }
 
   function drawLaser(point) {
@@ -147,8 +195,20 @@ export function createOverlay({
     ) {
       overlay.releasePointerCapture(event.pointerId);
     }
+    const finished = activeStroke;
     activeStroke = null;
     activePointerId = null;
+    if (!finished.erase) detectScribble(finished.stroke);
+    onStrokeEnd();
+  }
+
+  // A scratch-out over existing ink erases it; anywhere else it stays ink.
+  function detectScribble(stroke) {
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+    if (!isScribble(stroke.points, width, height)) return;
+    const targets = findScribbleTargets(stroke, getStrokes(), width, height);
+    if (targets.length > 0) onScribbleErase(stroke.id, targets);
   }
 
   function leave() {
@@ -177,5 +237,12 @@ export function createOverlay({
 
   setInteractive(interactive);
 
-  return { resize, redraw, setLaser, setInteractive };
+  return {
+    resize,
+    redraw,
+    setLaser,
+    setInteractive,
+    flash,
+    isDrawing: () => activeStroke !== null,
+  };
 }
