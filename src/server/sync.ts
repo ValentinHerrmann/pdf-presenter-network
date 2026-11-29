@@ -4,6 +4,14 @@ import { WebSocket, WebSocketServer } from "ws";
 
 type Role = "presenter" | "audience";
 
+/**
+ * Where ink shows. Strokes are always stored under the page they were drawn
+ * on; the mode only decides which pages' strokes clients display.
+ */
+type AnnotationMode = "page" | "label" | "all";
+const ANNOTATION_MODES = new Set<AnnotationMode>(["page", "label", "all"]);
+const DEFAULT_ANNOTATION_MODE: AnnotationMode = "label";
+
 interface Point {
   x: number;
   y: number;
@@ -23,6 +31,7 @@ interface SyncState {
   black: boolean;
   /** Whether audience devices may change slides. */
   audienceNav: boolean;
+  annotationMode: AnnotationMode;
   viewport: ViewportState;
   strokes: Record<string, Stroke[]>;
 }
@@ -137,6 +146,7 @@ function snapshot(state: SyncState): object {
     frozen: state.frozen,
     black: state.black,
     audienceNav: state.audienceNav,
+    annotationMode: state.annotationMode,
     viewport: state.viewport,
     strokes: state.strokes,
   };
@@ -181,6 +191,7 @@ export function attachSyncServer(server: Server): SyncServer {
     frozen: false,
     black: false,
     audienceNav: true,
+    annotationMode: DEFAULT_ANNOTATION_MODE,
     viewport: { scale: 1, offsetX: 0, offsetY: 0 },
     strokes: {},
   });
@@ -233,6 +244,11 @@ export function attachSyncServer(server: Server): SyncServer {
         if (typeof message.value !== "boolean") return;
         state.audienceNav = message.value;
         publish({ type: "audience-nav", value: state.audienceNav });
+        break;
+      case "annotation-mode":
+        if (!ANNOTATION_MODES.has(message.value as AnnotationMode)) return;
+        state.annotationMode = message.value as AnnotationMode;
+        publish({ type: "annotation-mode", value: state.annotationMode });
         break;
       case "cursor":
         if (message.hidden === true) {

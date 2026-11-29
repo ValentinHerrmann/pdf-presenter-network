@@ -9,11 +9,13 @@ import {
 import { createWebSocketTransport } from "./modules/websocket.js";
 import { createOverlay } from "./modules/overlay.js";
 import { createSlideViewport } from "./modules/slide-viewport.js";
+import { createAnnotationStore, readPageLabels } from "./modules/annotations.js";
 
 export async function initAudience() {
   const config = readConfig();
   const pdf = await loadDocument(config.pdfUrl);
   const total = pdf.numPages;
+  const pageLabels = await readPageLabels(pdf);
   const canvas = document.getElementById("slide-canvas");
   const stage = document.getElementById("stage");
   const overlayCanvas = document.getElementById("overlay-layer");
@@ -25,7 +27,7 @@ export async function initAudience() {
   let frozenAt = null;
   let navAllowed = true;
   const socket = createWebSocketTransport("audience");
-  const strokesBySlide = new Map();
+  const annotations = createAnnotationStore({ labels: pageLabels });
 
   // Follow the presenter to another PDF. Polled, and also checked on every
   // snapshot: the server sends one when the presenter opens a different
@@ -64,7 +66,7 @@ export async function initAudience() {
   const overlay = createOverlay({
     canvas,
     overlay: overlayCanvas,
-    getStrokes: () => strokesBySlide.get(currentSlide) ?? [],
+    getStrokes: () => annotations.visible(currentSlide),
   });
   const slideViewport = createSlideViewport({
     viewport: stage,
@@ -147,41 +149,31 @@ export async function initAudience() {
       case "viewport":
         slideViewport.setState(msg);
         break;
-      case "stroke": {
-        const strokes = strokesBySlide.get(msg.slide) ?? [];
-        const index = strokes.findIndex((stroke) => stroke.id === msg.id);
-        if (index >= 0) strokes[index] = msg;
-        else strokes.push(msg);
-        strokesBySlide.set(msg.slide, strokes);
-        if (msg.slide === currentSlide) overlay.redraw();
+      case "stroke":
+        annotations.upsert(msg.slide, msg);
+        if (annotations.isVisible(msg.slide, currentSlide)) overlay.redraw();
         break;
-      }
+      case "annotation-mode":
+        if (annotations.setMode(msg.value)) overlay.redraw();
+        break;
       case "audience-nav":
         setNavAllowed(!!msg.value);
         break;
       case "erase-strokes": {
         if (!Array.isArray(msg.ids)) break;
         const slide = msg.slide;
-        const ids = new Set(msg.ids);
-        const remove = () =>
-          strokesBySlide.set(
-            slide,
-            (strokesBySlide.get(slide) ?? []).filter((stroke) => !ids.has(stroke.id)),
-          );
-        if (slide === currentSlide) overlay.flash(msg.ids, remove);
+        const remove = () => annotations.remove(slide, msg.ids);
+        if (annotations.isVisible(slide, currentSlide)) overlay.flash(msg.ids, remove);
         else remove();
         break;
       }
       case "erase-stroke":
-        strokesBySlide.set(
-          msg.slide,
-          (strokesBySlide.get(msg.slide) ?? []).filter((stroke) => stroke.id !== msg.id),
-        );
-        if (msg.slide === currentSlide) overlay.redraw();
+        annotations.remove(msg.slide, [msg.id]);
+        if (annotations.isVisible(msg.slide, currentSlide)) overlay.redraw();
         break;
       case "clear-slide":
-        strokesBySlide.delete(msg.slide);
-        if (msg.slide === currentSlide) overlay.redraw();
+        annotations.clear(msg.slide);
+        if (annotations.isVisible(msg.slide, currentSlide)) overlay.redraw();
         break;
       case "shutdown":
         socket.close();
@@ -193,10 +185,8 @@ export async function initAudience() {
         break;
       case "snapshot":
         checkCurrentPdf();
-        strokesBySlide.clear();
-        for (const [slide, strokes] of Object.entries(msg.strokes ?? {})) {
-          strokesBySlide.set(Number(slide), strokes);
-        }
+        annotations.load(msg.strokes);
+        annotations.setMode(msg.annotationMode);
         frozenAt = null;
         show(msg.slide).then(() => setFrozen(!!msg.frozen));
         slideViewport.setState(msg.viewport);

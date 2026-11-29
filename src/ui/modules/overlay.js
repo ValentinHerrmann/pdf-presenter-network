@@ -2,6 +2,9 @@ import { findScribbleTargets, isScribble } from "./scribble.js";
 
 const GLOW_MS = 550;
 const GLOW_COLOR = "#fde047";
+// How long laser positions stay visible as a fading trail.
+const TRAIL_MS = 320;
+const LASER_RADIUS = 8;
 
 function clamp(value) {
   return Math.max(0, Math.min(1, value));
@@ -14,6 +17,14 @@ function pointFromEvent(event, canvas) {
     x: clamp((event.clientX - rect.left) / rect.width),
     y: clamp((event.clientY - rect.top) / rect.height),
   };
+}
+
+/** The same colour with zero alpha, so gradients fade without tinting. */
+function transparent(color) {
+  const match = /^#([0-9a-f]{6})$/i.exec(color);
+  if (!match) return "rgba(0,0,0,0)";
+  const value = parseInt(match[1], 16);
+  return `rgba(${value >> 16},${(value >> 8) & 255},${value & 255},0)`;
 }
 
 function drawStroke(ctx, stroke, width, height) {
@@ -46,10 +57,13 @@ export function createOverlay({
   const context = overlay.getContext("2d");
   // Stroke id → glow start time, for strokes about to be erased.
   const glowing = new Map();
-  let glowFrame = null;
+  let frame = null;
   let activeStroke = null;
   let activePointerId = null;
-  let laser = null;
+  // Recent laser positions, oldest first: {x, y, t, color}.
+  let trail = [];
+  // Where the dot is drawn; it stays while the pointer rests.
+  let laserHead = null;
   let acceptsPointer = false;
 
   function resize() {
@@ -75,7 +89,7 @@ export function createOverlay({
       if (start === undefined) drawStroke(context, stroke, width, height);
       else drawGlowingStroke(stroke, (now - start) / GLOW_MS, width, height);
     }
-    if (laser) drawLaser(laser);
+    drawLaser(now, width, height);
   }
 
   // Bright halo that pulses once while the stroke fades out.
@@ -91,17 +105,26 @@ export function createOverlay({
     context.restore();
   }
 
-  function animateGlow() {
-    glowFrame = null;
+  // One animation loop for glow and laser trail; it stops when both are idle.
+  function animating() {
+    return glowing.size > 0 || trail.length > 0;
+  }
+
+  function animate() {
+    frame = null;
     redraw();
-    if (glowing.size > 0) glowFrame = window.requestAnimationFrame(animateGlow);
+    if (animating()) frame = window.requestAnimationFrame(animate);
+  }
+
+  function startAnimation() {
+    if (frame === null) frame = window.requestAnimationFrame(animate);
   }
 
   /** Let the strokes glow and fade, then call `onDone` to remove them. */
   function flash(ids, onDone = () => {}) {
     const start = performance.now();
     for (const id of ids) glowing.set(id, start);
-    if (glowFrame === null) glowFrame = window.requestAnimationFrame(animateGlow);
+    startAnimation();
     window.setTimeout(() => {
       for (const id of ids) {
         if (glowing.get(id) === start) glowing.delete(id);
@@ -111,28 +134,88 @@ export function createOverlay({
     }, GLOW_MS);
   }
 
-  function drawLaser(point) {
-    const width = canvas.clientWidth;
-    const height = canvas.clientHeight;
+  // The trail is one tapered shape (filled once, so translucent pieces do
+  // not overlap into beads), fading from transparent tail to the head.
+  function drawTrail(now, width, height, color) {
+    const points = trail.map((point) => ({
+      x: point.x * width,
+      y: point.y * height,
+      life: Math.max(0, 1 - (now - point.t) / TRAIL_MS),
+    }));
+    if (points.length < 2) return;
+    const left = [];
+    const right = [];
+    for (let i = 0; i < points.length; i += 1) {
+      const prev = points[Math.max(0, i - 1)];
+      const next = points[Math.min(points.length - 1, i + 1)];
+      const dx = next.x - prev.x;
+      const dy = next.y - prev.y;
+      const length = Math.hypot(dx, dy) || 1;
+      const half = (LASER_RADIUS - 1) * points[i].life;
+      const nx = (-dy / length) * half;
+      const ny = (dx / length) * half;
+      left.push([points[i].x + nx, points[i].y + ny]);
+      right.push([points[i].x - nx, points[i].y - ny]);
+    }
+    const tail = points[0];
+    const head = points[points.length - 1];
+    const gradient = context.createLinearGradient(tail.x, tail.y, head.x, head.y);
+    gradient.addColorStop(0, transparent(color));
+    gradient.addColorStop(1, color);
     context.beginPath();
-    context.arc(point.x * width, point.y * height, 8, 0, Math.PI * 2);
-    context.fillStyle = point.color || "#2563eb";
-    context.shadowColor = point.color || "#2563eb";
-    context.shadowBlur = 12;
+    context.moveTo(left[0][0], left[0][1]);
+    for (const [x, y] of left.slice(1)) context.lineTo(x, y);
+    for (const [x, y] of right.reverse()) context.lineTo(x, y);
+    context.closePath();
+    context.globalAlpha = 0.7;
+    context.fillStyle = gradient;
+    context.shadowColor = color;
+    context.shadowBlur = 10;
     context.fill();
-    context.shadowBlur = 0;
+  }
+
+  // A tapering, fading trail behind the dot so movement is easy to follow.
+  function drawLaser(now, width, height) {
+    trail = trail.filter((point) => now - point.t < TRAIL_MS);
+    if (trail.length === 0 && !laserHead) return;
+    const color = (laserHead ?? trail[trail.length - 1]).color || "#2563eb";
+    context.save();
+    drawTrail(now, width, height, color);
+    if (laserHead) {
+      context.globalAlpha = 1;
+      context.shadowColor = color;
+      context.shadowBlur = 14;
+      context.fillStyle = color;
+      context.beginPath();
+      context.arc(laserHead.x * width, laserHead.y * height, LASER_RADIUS, 0, Math.PI * 2);
+      context.fill();
+    }
+    context.restore();
   }
 
   function setLaser(point) {
-    laser = point && !point.hidden ? point : null;
-    redraw();
+    if (!point || point.hidden) {
+      // The dot goes; what is left of the trail fades out.
+      laserHead = null;
+    } else {
+      laserHead = { x: point.x, y: point.y, t: performance.now(), color: point.color };
+      trail.push(laserHead);
+    }
+    if (trail.length > 0) startAnimation();
+    else redraw();
   }
 
   function beginStroke(event) {
     event.stopPropagation();
-    if (getTool() === "laser") return;
     const point = pointFromEvent(event, canvas);
     if (!point) return;
+    if (getTool() === "laser") {
+      // Touch has no hover: show the laser while the finger is down.
+      event.preventDefault();
+      onLaser(point);
+      return;
+    }
+    // A second finger or the palm landing mid-stroke must not start ink.
     if (activeStroke) return;
     event?.preventDefault?.();
     overlay.setPointerCapture?.(event.pointerId);
@@ -180,6 +263,14 @@ export function createOverlay({
 
   function endStroke(event) {
     event?.stopPropagation?.();
+    if (
+      getTool() === "laser" &&
+      event?.pointerType &&
+      event.pointerType !== "mouse" &&
+      (event.type === "pointerup" || event.type === "pointercancel")
+    ) {
+      onLaser({ hidden: true });
+    }
     if (!activeStroke) return;
     if (
       event?.pointerId !== undefined &&

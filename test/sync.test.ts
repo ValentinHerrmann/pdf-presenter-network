@@ -147,6 +147,38 @@ describe("WebSocket sync relay", () => {
     audience.close();
   });
 
+  it("relays the annotation mode from the presenter only and resets it", async () => {
+    const httpServer = createServer();
+    const sync = attachSyncServer(httpServer);
+    await new Promise<void>((resolve) => httpServer.listen(0, "127.0.0.1", resolve));
+    const address = httpServer.address();
+    if (!address || typeof address === "string") throw new Error("Server did not bind");
+    resources.push(async () => {
+      await sync.stop();
+      await new Promise<void>((resolve) => httpServer.close(() => resolve()));
+    });
+    const presenter = await openSocket(address.port);
+    presenter.send(JSON.stringify({ type: "hello", role: "presenter" }));
+    await expect(nextMessage(presenter)).resolves.toMatchObject({ annotationMode: "label" });
+    const audience = await openSocket(address.port);
+    const greeted = nextMessage(audience);
+    audience.send(JSON.stringify({ type: "hello", role: "audience" }));
+    await greeted;
+
+    const relayed = messageOfType(audience, "annotation-mode");
+    audience.send(JSON.stringify({ type: "annotation-mode", value: "all" }));
+    presenter.send(JSON.stringify({ type: "annotation-mode", value: "bogus" }));
+    presenter.send(JSON.stringify({ type: "annotation-mode", value: "page" }));
+    await expect(relayed).resolves.toEqual({ type: "annotation-mode", value: "page" });
+
+    // Snapshots from connecting arrived before the relay, so this is reset's.
+    const afterReset = messageOfType(audience, "snapshot");
+    sync.reset();
+    await expect(afterReset).resolves.toMatchObject({ type: "snapshot", annotationMode: "label" });
+    presenter.close();
+    audience.close();
+  });
+
   it("erases several strokes at once", async () => {
     const { port } = await startSync();
     const presenter = await openSocket(port);

@@ -16,6 +16,7 @@ import { wireImportExport } from "./modules/import-export.js";
 import { createRecordingDialog } from "./modules/recording-dialog.js";
 import { createRecorder } from "./modules/recording.js";
 import { createResizableLayout } from "./modules/resizable-layout.js";
+import { createConsoleScale } from "./modules/console-scale.js";
 import { createGridView } from "./modules/grid-view.js";
 import { createWebSocketTransport } from "./modules/websocket.js";
 import { createOverlay } from "./modules/overlay.js";
@@ -23,12 +24,14 @@ import { createLinkLayer } from "./modules/link-layer.js";
 import { readSlideDurations } from "./modules/slide-duration.js";
 import { createSlideViewport } from "./modules/slide-viewport.js";
 import { createUpdateButton } from "./modules/update-check.js";
+import { createAnnotationStore, readPageLabels } from "./modules/annotations.js";
 
 export async function initPresenter() {
   const config = readConfig();
   const pdf = await loadDocument(config.pdfUrl);
   const total = pdf.numPages;
   const slideDurations = await readSlideDurations(pdf);
+  const pageLabels = await readPageLabels(pdf);
   const notesFile = await loadNotes(config.notesUrl);
   const notes = (notesFile && notesFile.notes) || {};
 
@@ -80,34 +83,6 @@ export async function initPresenter() {
         alert(`Could not stop presenting: ${err.message}`);
       }
     });
-    const openButton = document.getElementById("open-pdf");
-    const openInput = document.getElementById("open-pdf-input");
-    openButton?.classList.remove("hidden");
-    openButton?.addEventListener("click", () => openInput?.click());
-    openInput?.addEventListener("change", async () => {
-      const file = openInput.files?.[0];
-      if (!file || !openButton) return;
-      openButton.disabled = true;
-      openButton.textContent = "Opening...";
-      try {
-        const response = await fetch("/api/open", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/pdf",
-            "X-PDF-Name": file.name,
-          },
-          body: file,
-        });
-        if (!response.ok) throw new Error(await response.text());
-        const result = await response.json();
-        window.location.href = result.presenterUrl;
-      } catch (err) {
-        openButton.disabled = false;
-        openButton.textContent = "Open PDF";
-        alert(`Could not open PDF: ${err.message}`);
-      }
-      openInput.value = "";
-    });
   }
 
   // "Audience" button — open audience view in new tab
@@ -117,7 +92,7 @@ export async function initPresenter() {
   });
 
   const socket = createWebSocketTransport("presenter");
-  const strokesBySlide = new Map();
+  const annotations = createAnnotationStore({ labels: pageLabels });
   let selectedTool = "link";
   let penColor = "#2563eb";
   let laserColor = "#2563eb";
@@ -181,37 +156,38 @@ export async function initPresenter() {
     scheduleTransition();
   }
 
-  function strokesForSlide(slide) {
-    return strokesBySlide.get(slide) ?? [];
-  }
-
   overlay = createOverlay({
     canvas: currentCanvas,
     overlay: overlayCanvas,
     interactive: true,
     getTool: () => selectedTool,
     getPenColor: () => penColor,
-    getStrokes: () => strokesForSlide(currentSlide),
+    // Visible ink may live on other pages (label / all modes); new ink is
+    // stored on the current page, erasing goes to the page that owns it.
+    getStrokes: () => annotations.visible(currentSlide),
     onStroke: (stroke) => {
-      const strokes = strokesBySlide.get(currentSlide) ?? [];
-      const index = strokes.findIndex((item) => item.id === stroke.id);
-      if (index >= 0) strokes[index] = stroke;
-      else strokes.push(stroke);
-      strokesBySlide.set(currentSlide, strokes);
+      annotations.upsert(currentSlide, stroke);
       overlay.redraw();
       socket.send({ type: "stroke", ...stroke, slide: currentSlide });
     },
     onErase: (id) => {
-      const strokes = strokesForSlide(currentSlide).filter((stroke) => stroke.id !== id);
-      strokesBySlide.set(currentSlide, strokes);
+      for (const [slide, ids] of annotations.groupByPage([id], currentSlide)) {
+        annotations.remove(slide, ids);
+        socket.send({ type: "erase-stroke", slide, id });
+      }
       overlay.redraw();
-      socket.send({ type: "erase-stroke", slide: currentSlide, id });
     },
-    onLaser: (point) => socket.send({ type: "cursor", ...point, color: laserColor }),
+    onLaser: (point) => {
+      const message = { ...point, color: laserColor };
+      overlay.setLaser(message);
+      socket.send({ type: "cursor", ...message });
+    },
     onScribbleErase: (scribbleId, targetIds) => {
-      const ids = [...targetIds, scribbleId];
-      socket.send({ type: "erase-strokes", slide: currentSlide, ids });
-      flashAndRemove(currentSlide, ids);
+      const groups = annotations.groupByPage([...targetIds, scribbleId], currentSlide);
+      for (const [slide, ids] of groups) {
+        socket.send({ type: "erase-strokes", slide, ids });
+        flashAndRemove(slide, ids);
+      }
     },
     onStrokeEnd: () => {
       if (pendingRemoteSlide === null) return;
@@ -238,11 +214,28 @@ export async function initPresenter() {
     const remove = () => {
       const gone = new Set(fresh);
       for (const id of fresh) flashing.delete(`${slide}:${id}`);
-      strokesBySlide.set(slide, strokesForSlide(slide).filter((stroke) => !gone.has(stroke.id)));
+      annotations.remove(slide, [...gone]);
     };
-    if (slide === currentSlide) overlay.flash(fresh, remove);
+    if (annotations.isVisible(slide, currentSlide)) overlay.flash(fresh, remove);
     else remove();
   }
+
+  // Ink mode: the server is authoritative, buttons follow its echo/snapshot.
+  const modeButtons = [...document.querySelectorAll("[data-annotation-mode]")];
+  function setAnnotationMode(mode) {
+    if (annotations.setMode(mode)) overlay.redraw();
+    for (const button of modeButtons) {
+      const active = button.dataset.annotationMode === annotations.mode();
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", String(active));
+    }
+  }
+  for (const button of modeButtons) {
+    button.addEventListener("click", () => {
+      socket.send({ type: "annotation-mode", value: button.dataset.annotationMode });
+    });
+  }
+  setAnnotationMode(annotations.mode());
 
   const audienceNavToggle = document.getElementById("audience-nav-toggle");
   audienceNavToggle?.addEventListener("change", () => {
@@ -260,19 +253,25 @@ export async function initPresenter() {
     viewport: currentContainer,
     content: currentCanvas.closest(".slide-stack"),
     canPan: () => selectedTool === "link",
+    onSwipe: (direction) => show(currentSlide + direction),
     onChange: ({ scale, offsetX, offsetY }) => {
+      // Zoom is by wheel or pinch on the slide; the chip only shows the
+      // level while zoomed and resets it on click.
       const zoomReset = document.getElementById("zoom-reset");
-      if (zoomReset) zoomReset.textContent = `${Math.round(scale * 100)}%`;
+      if (zoomReset) {
+        zoomReset.textContent = `${Math.round(scale * 100)}%`;
+        zoomReset.classList.toggle("hidden", scale <= 1.001);
+      }
       socket.send({ type: "viewport", scale, offsetX, offsetY });
     },
   });
 
   document.getElementById("prev-slide")?.addEventListener("click", () => show(currentSlide - 1));
   document.getElementById("next-slide")?.addEventListener("click", () => show(currentSlide + 1));
-  document.getElementById("zoom-in")?.addEventListener("click", slideViewport.zoomIn);
-  document.getElementById("zoom-out")?.addEventListener("click", slideViewport.zoomOut);
   document.getElementById("zoom-reset")?.addEventListener("click", slideViewport.reset);
-  notesToggle?.addEventListener("click", () => {
+  // The toggle sits in the slide's title bar, away from where the palm rests
+  // while annotating.
+  function toggleNotes() {
     notesHidden = !notesHidden;
     notesPanel?.classList.toggle("notes-hidden", notesHidden);
     leftColumn?.classList.toggle("notes-collapsed", notesHidden);
@@ -280,13 +279,22 @@ export async function initPresenter() {
     notesToggle.setAttribute("aria-expanded", String(!notesHidden));
     notesToggle.title = notesHidden ? "Show speaker notes" : "Hide speaker notes";
     notesToggle.setAttribute("aria-label", notesToggle.title);
+    notesToggle.title += " (N)";
     slideViewport.resize();
-  });
+    overlay.resize();
+  }
+  notesToggle?.addEventListener("click", toggleNotes);
 
-  for (const button of document.querySelectorAll("[data-tool]")) {
+  // The colour buttons are the tools: one tap picks pen or laser and its
+  // colour. Pen and laser remember their colours separately.
+  const toolButtons = [...document.querySelectorAll("[data-tool]")];
+  for (const button of toolButtons) {
     button.addEventListener("click", () => {
       selectedTool = button.dataset.tool;
-      for (const candidate of document.querySelectorAll("[data-tool]")) {
+      const color = button.dataset.color;
+      if (color && selectedTool === "pen") penColor = color;
+      if (color && selectedTool === "laser") laserColor = color;
+      for (const candidate of toolButtons) {
         const active = candidate === button;
         candidate.classList.toggle("active", active);
         candidate.setAttribute("aria-pressed", String(active));
@@ -295,31 +303,50 @@ export async function initPresenter() {
       linkLayerEl?.classList.toggle("active", selectedTool === "link");
     });
   }
-  for (const button of document.querySelectorAll("[data-color]")) {
-    button.addEventListener("click", () => {
-      const color = button.dataset.color;
-      const target = button.dataset.colorTarget;
-      if (!color || (target !== "pen" && target !== "laser")) return;
-      if (target === "pen") penColor = color;
-      else laserColor = color;
-      document.querySelector(`[data-tool="${target}"]`)?.click();
-      for (const candidate of document.querySelectorAll(`[data-color-target="${target}"]`)) {
-        const active = candidate === button;
-        candidate.classList.toggle("active", active);
-        candidate.setAttribute("aria-pressed", String(active));
-      }
-    });
+
+  // Settings popover (native popover: Esc and outside taps close it). It
+  // lives in the top layer, positioned next to its button.
+  const settingsBtn = document.getElementById("settings-btn");
+  const settingsPopover = document.getElementById("settings-popover");
+  function placeSettings() {
+    if (!settingsBtn || !settingsPopover) return;
+    const margin = 8;
+    const anchor = settingsBtn.getBoundingClientRect();
+    const box = settingsPopover.getBoundingClientRect();
+    const left = Math.min(
+      Math.max(margin, anchor.right - box.width),
+      window.innerWidth - box.width - margin,
+    );
+    const below = anchor.bottom + 6;
+    const top = below + box.height <= window.innerHeight - margin
+      ? below
+      : Math.max(margin, anchor.top - 6 - box.height);
+    settingsPopover.style.left = `${left}px`;
+    settingsPopover.style.top = `${top}px`;
   }
+  settingsPopover?.addEventListener("toggle", (ev) => {
+    const open = ev.newState === "open";
+    settingsBtn?.setAttribute("aria-expanded", String(open));
+    settingsBtn?.classList.toggle("active", open);
+    if (open) placeSettings();
+  });
+  window.addEventListener("resize", () => {
+    if (settingsPopover?.matches(":popover-open")) placeSettings();
+  });
   linkLayerEl?.classList.add("active");
 
   socket.onMessage((msg) => {
     if (msg.type === "snapshot") {
-      strokesBySlide.clear();
-      for (const [slide, strokes] of Object.entries(msg.strokes ?? {})) {
-        strokesBySlide.set(Number(slide), strokes);
-      }
+      annotations.load(msg.strokes);
+      setAnnotationMode(msg.annotationMode);
       overlay.redraw();
       if (audienceNavToggle) audienceNavToggle.checked = msg.audienceNav !== false;
+      // A reloaded presenter picks up freeze/black instead of fighting them.
+      frozen = !!msg.frozen;
+      blackedOut = !!msg.black;
+      syncToggleButtons();
+    } else if (msg.type === "annotation-mode") {
+      setAnnotationMode(msg.value);
     } else if (msg.type === "audience-nav") {
       if (audienceNavToggle) audienceNavToggle.checked = !!msg.value;
     } else if (msg.type === "slide" && msg.by === "audience") {
@@ -327,21 +354,14 @@ export async function initPresenter() {
     } else if (msg.type === "erase-strokes" && msg.slide && Array.isArray(msg.ids)) {
       flashAndRemove(msg.slide, msg.ids);
     } else if (msg.type === "stroke" && msg.slide && msg.id) {
-      const strokes = strokesBySlide.get(msg.slide) ?? [];
-      const index = strokes.findIndex((stroke) => stroke.id === msg.id);
-      if (index >= 0) strokes[index] = msg;
-      else strokes.push(msg);
-      strokesBySlide.set(msg.slide, strokes);
-      if (msg.slide === currentSlide) overlay.redraw();
+      annotations.upsert(msg.slide, msg);
+      if (annotations.isVisible(msg.slide, currentSlide)) overlay.redraw();
     } else if (msg.type === "erase-stroke" && msg.slide && msg.id) {
-      strokesBySlide.set(
-        msg.slide,
-        strokesForSlide(msg.slide).filter((stroke) => stroke.id !== msg.id),
-      );
-      if (msg.slide === currentSlide) overlay.redraw();
+      annotations.remove(msg.slide, [msg.id]);
+      if (annotations.isVisible(msg.slide, currentSlide)) overlay.redraw();
     } else if (msg.type === "clear-slide" && msg.slide) {
-      strokesBySlide.delete(msg.slide);
-      if (msg.slide === currentSlide) overlay.redraw();
+      annotations.clear(msg.slide);
+      if (annotations.isVisible(msg.slide, currentSlide)) overlay.redraw();
     } else if (msg.type === "viewport") {
       slideViewport.setState(msg);
     }
@@ -391,8 +411,20 @@ export async function initPresenter() {
     indicatorEl: document.getElementById("record-indicator"),
   });
 
+  const freezeBtn = document.getElementById("freeze-btn");
+  const blackBtn = document.getElementById("black-btn");
+  function syncToggleButtons() {
+    freezeBtn?.classList.toggle("active", frozen);
+    freezeBtn?.setAttribute("aria-pressed", String(frozen));
+    blackBtn?.classList.toggle("active", blackedOut);
+    blackBtn?.setAttribute("aria-pressed", String(blackedOut));
+  }
+  freezeBtn?.addEventListener("click", () => toggleFreeze());
+  blackBtn?.addEventListener("click", () => toggleBlack());
+
   function toggleFreeze() {
     frozen = !frozen;
+    syncToggleButtons();
     if (frozen) {
       if (transitionTimer !== null) window.clearTimeout(transitionTimer);
       transitionTimer = null;
@@ -403,6 +435,7 @@ export async function initPresenter() {
 
   function toggleBlack() {
     blackedOut = !blackedOut;
+    syncToggleButtons();
     if (blackedOut) {
       if (transitionTimer !== null) window.clearTimeout(transitionTimer);
       transitionTimer = null;
@@ -410,6 +443,13 @@ export async function initPresenter() {
     socket.send({ type: "black", value: blackedOut });
     if (!blackedOut) scheduleTransition();
   }
+
+  // A button clicked with mouse/touch/pen gives focus back, so clicker and
+  // arrow keys keep driving slides. Keyboard users (detail === 0) keep focus.
+  document.addEventListener("click", (ev) => {
+    const control = ev.target.closest?.("button, a.btn");
+    if (control && ev.detail > 0 && !control.closest(".modal, .grid-overlay")) control.blur();
+  });
 
   window.addEventListener("keydown", (ev) => {
     // When the notes editor is focused, let keys behave normally — but give
@@ -423,6 +463,12 @@ export async function initPresenter() {
     }
     // Grid view owns the keyboard while open (arrows / Enter / Esc).
     if (gridView.isOpen()) return;
+    // Leave typing and keyboard-operated controls alone: Space/Enter on a
+    // focused button press it, arrows move a focused divider.
+    const focused = document.activeElement;
+    if (focused?.matches?.("input, select, textarea, [contenteditable]")) return;
+    if ((ev.key === " " || ev.key === "Enter") && focused?.matches?.("button, a, [role=separator]")) return;
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
     // Up/Down too: some clickers send those instead of Left/Right.
     if (
       ev.key === "ArrowRight" ||
@@ -445,6 +491,14 @@ export async function initPresenter() {
       toggleBlack();
     } else if (ev.key === "r" || ev.key === "R") {
       timer.reset();
+    } else if (ev.key === "n" || ev.key === "N") {
+      toggleNotes();
+    } else if (ev.key === "+" || ev.key === "=") {
+      slideViewport.zoomIn();
+    } else if (ev.key === "-") {
+      slideViewport.zoomOut();
+    } else if (ev.key === "0") {
+      slideViewport.reset();
     } else if (ev.key === "g" || ev.key === "G") {
       ev.preventDefault();
       gridView.open();
@@ -481,18 +535,30 @@ export async function initPresenter() {
   if (gridBtn) gridBtn.addEventListener("click", () => gridView.open());
 
   // ---- Resizable layout dividers ----
-  createResizableLayout({
+  let consoleScale = null;
+  const layout = createResizableLayout({
     layoutEl: document.querySelector(".layout"),
     colDividerEl: document.getElementById("divider-col"),
     leftColEl: document.querySelector(".col-left"),
     rowDividerLeftEl: document.getElementById("divider-row-left"),
     rightColEl: document.querySelector(".col-right"),
     rowDividerRightEl: document.getElementById("divider-row-right"),
+    minBottomRightPx: () => consoleScale?.minHeight() ?? 0,
     onResize: () => {
       show(currentSlide);
       overlay.resize();
       slideViewport.resize();
     },
+  });
+
+  // The console's controls grow with the space it gets (wider right column,
+  // or the row divider dragged up).
+  const stackedQuery = window.matchMedia("(max-width: 1199px)");
+  consoleScale = createConsoleScale({
+    container: document.querySelector(".meta"),
+    content: document.querySelector(".meta-inner"),
+    isStacked: () => stackedQuery.matches,
+    onFit: () => layout.reclamp(),
   });
 
   await show(1);

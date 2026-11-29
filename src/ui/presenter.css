@@ -217,7 +217,9 @@ body.presenter {
 .col-right {
   grid-column: 3;
   min-width: 360px;
-  grid-template-rows: minmax(180px, var(--row-top-right, 60%)) 10px minmax(330px, 1fr);
+  /* resizable-layout.js keeps the console row at least as tall as its
+     unscaled content (console-scale.js reports it). */
+  grid-template-rows: minmax(180px, var(--row-top-right, 60%)) 10px minmax(0, 1fr);
 }
 
 .current {
@@ -230,8 +232,14 @@ body.presenter {
   grid-row: 3;
 }
 
+/* Collapsed notes take no space; the toggle lives in the slide title bar. */
 .col-left.notes-collapsed {
-  grid-template-rows: minmax(220px, 1fr) 10px auto;
+  grid-template-rows: minmax(220px, 1fr) 0 0;
+}
+
+.col-left.notes-collapsed > .notes,
+.col-left.notes-collapsed > .divider-row {
+  display: none;
 }
 
 .notes.notes-hidden .notes-body,
@@ -242,7 +250,6 @@ body.presenter {
 .meta {
   grid-row: 3;
   min-width: 340px;
-  min-height: 330px;
 }
 
 /* Draggable split handles. Visual is a small green grip centered in the
@@ -257,6 +264,7 @@ body.presenter {
   cursor: col-resize;
   position: relative;
   background: transparent;
+  touch-action: none;
 }
 .divider-col::before {
   content: "";
@@ -271,6 +279,7 @@ body.presenter {
   transition: background 0.1s ease, height 0.1s ease;
 }
 .divider-col:hover::before,
+.divider-col:focus-visible::before,
 .divider-col.dragging::before {
   background: #7fd4a0;
   height: 64px;
@@ -281,6 +290,28 @@ body.presenter {
   cursor: row-resize;
   position: relative;
   background: transparent;
+  touch-action: none;
+}
+
+.divider-col:focus-visible,
+.divider-row:focus-visible {
+  outline: none;
+}
+
+/* Fingers need more than the 10px track: widen the hit area invisibly. */
+@media (pointer: coarse) {
+  .divider-col::after,
+  .divider-row::after {
+    content: "";
+    position: absolute;
+    z-index: 5;
+  }
+  .divider-col::after {
+    inset: 0 -9px;
+  }
+  .divider-row::after {
+    inset: -9px 0;
+  }
 }
 .divider-row::before {
   content: "";
@@ -295,6 +326,7 @@ body.presenter {
   transition: background 0.1s ease, width 0.1s ease;
 }
 .divider-row:hover::before,
+.divider-row:focus-visible::before,
 .divider-row.dragging::before {
   background: #7fd4a0;
   width: 64px;
@@ -327,6 +359,32 @@ body.presenter {
 
 .current-title {
   justify-content: space-between;
+  padding-block: 5px;
+}
+
+.current-title-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.zoom-chip {
+  appearance: none;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid #3a4049;
+  border-radius: 14px;
+  background: #1d222a;
+  color: #d7dbe3;
+  font: inherit;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+
+.zoom-chip.hidden {
+  display: none;
 }
 
 .slide-controls {
@@ -360,6 +418,9 @@ body.presenter {
 .icon-btn:focus-visible,
 .zoom-level:focus-visible,
 .notes-toggle:focus-visible,
+.color-tool:focus-visible,
+.ink-mode-btn:focus-visible,
+.timer-reset:focus-visible,
 .btn:focus-visible {
   outline: 2px solid #7fd4a0;
   outline-offset: 2px;
@@ -367,12 +428,12 @@ body.presenter {
 
 .notes-toggle {
   appearance: none;
-  min-height: 40px;
+  min-height: 30px;
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  margin: -5px 0;
-  padding: 7px 11px;
+  margin: 0;
+  padding: 3px 11px;
   border: 1px solid #3a4049;
   border-radius: 4px;
   background: #1d222a;
@@ -394,11 +455,10 @@ body.presenter {
 .notes-toggle .button-icon {
   color: #7fd4a0;
   font-size: 18px;
-  transform: rotate(180deg);
 }
 
-.notes.notes-hidden .notes-toggle .button-icon {
-  transform: rotate(0deg);
+.notes-toggle[aria-expanded="true"] .button-icon {
+  transform: rotate(180deg);
 }
 
 .zoom-level {
@@ -929,30 +989,10 @@ button.timer:focus-visible {
   border-color: #498f63;
 }
 
-.meta > .hints {
-  grid-column: 1 / -1;
-  font-size: 10px;
-  color: #5a6270;
-  text-align: left;
-  line-height: 1.8;
-  margin-top: 2px;
-}
-
 .meta > .slide-controls {
   grid-column: 1 / -1;
   justify-content: flex-end;
   padding-top: 4px;
-}
-
-.hints span {
-  display: inline-block;
-  padding: 0 5px;
-  margin: 0 1px;
-  border: 1px solid #2d323b;
-  border-radius: 3px;
-  color: #9aa3b0;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 9px;
 }
 
 /* ==========================================================================
@@ -988,11 +1028,24 @@ button.timer:focus-visible {
 
 /* Presenter control console: status, utility actions, tools, then navigation. */
 .meta {
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+}
+
+/* Laid out at natural size, then zoomed to fill the console
+   (console-scale.js). Absolute, so it never sizes the grid track. */
+.meta-inner {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
+  /* Once the controls stop growing, spare space widens the gaps evenly. */
+  justify-content: space-between;
   gap: 10px;
   padding: 12px;
-  overflow: hidden;
 }
 
 .meta-top {
@@ -1034,21 +1087,51 @@ button.timer:focus-visible {
 }
 
 .meta-actions {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
 }
 
 .meta-actions .btn {
+  min-width: 44px;
   min-height: 38px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  min-width: 0;
-  padding-inline: 6px;
+  gap: 5px;
+  padding-inline: 9px;
   white-space: nowrap;
   text-decoration: none;
+}
+
+.meta-actions .settings-item {
+  margin-left: auto;
+}
+
+/* Icon buttons with a muted word under (or, for tool groups, above) them. */
+.cap-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+.cap-item:has(> .hidden) {
+  display: none;
+}
+
+.cap {
+  color: #6e7681;
+  font-size: 10px;
+  line-height: 12px;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.meta-actions {
+  align-items: flex-start;
 }
 
 .meta-actions .hidden {
@@ -1056,10 +1139,6 @@ button.timer:focus-visible {
 }
 
 /* Full row, so it stands out when an update is available. */
-.meta-actions #update-btn {
-  grid-column: 1 / -1;
-}
-
 .button-icon {
   color: #d7dbe3;
   font-size: 20px;
@@ -1096,48 +1175,278 @@ button.timer:focus-visible {
   text-transform: uppercase;
 }
 
+/* Tools: hand | 2×2 pens | 2×2 lasers | eraser. The coloured buttons are
+   the tools themselves, so one tap picks tool and colour. */
 .drawing-tools {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 5px;
+  --tool-cell: 34px;
+  --tool-gap: 6px;
+  --group-gap: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: var(--tool-gap) var(--group-gap);
 }
 
-.drawing-tools .btn {
-  min-width: 0;
-  min-height: 38px;
+.drawing-tools .tool-tall {
+  width: calc(var(--tool-cell) * 1.4);
+  min-height: calc(var(--tool-cell) * 2 + var(--tool-gap));
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 7px;
+  padding: 0;
 }
 
-.drawing-tool-group {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  min-width: 0;
+.tool-square {
+  display: grid;
+  grid-template-columns: repeat(2, var(--tool-cell));
+  grid-template-rows: repeat(2, var(--tool-cell));
+  gap: var(--tool-gap);
 }
 
-.color-swatches {
+.color-tool {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: var(--tool-cell);
+  height: var(--tool-cell);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: var(--swatch-color);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.08s ease, box-shadow 0.1s ease;
+}
+
+/* Black would vanish on the dark panel without an edge. */
+.color-tool[data-color="#111827"] {
+  border-color: #5a6270;
+}
+
+@media (hover: hover) {
+  .color-tool:hover {
+    filter: brightness(1.12);
+  }
+}
+
+.color-tool:active {
+  transform: scale(0.94);
+}
+
+.color-tool .tool-icon {
+  width: 60%;
+  height: 60%;
+  stroke: #f8fafc;
+}
+
+.color-tool.light .tool-icon {
+  stroke: #111827;
+}
+
+/* Ring in the panel colour, then a light ring: visible on every colour. */
+.color-tool.active {
+  box-shadow: 0 0 0 2px #14181d, 0 0 0 4px #e6edf3;
+}
+
+.icon-defs {
+  position: absolute;
+  overflow: hidden;
+}
+
+.control-label {
   display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.control-note {
+  margin: 0;
+  overflow: hidden;
+  color: #5a6270;
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Muted shortcut next to an icon. */
+.key-hint {
+  color: #7d8590;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.icon-key-btn {
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
   gap: 5px;
 }
 
-.color-swatch {
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: 2px solid transparent;
-  border-radius: 50%;
-  background: var(--swatch-color);
-  box-shadow: 0 0 0 1px #4a5260;
+.icon-key-btn .tool-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.icon-fill {
+  fill: #d7dbe3;
+}
+
+.toggle-btn[aria-pressed="true"] .tool-icon {
+  stroke: #7fd4a0;
+}
+
+.toggle-btn[aria-pressed="true"] .icon-fill {
+  fill: #7fd4a0;
+}
+
+.toggle-btn[aria-pressed="true"] .key-hint {
+  color: #7fd4a0;
+}
+
+.btn-danger:hover {
+  border-color: #b4474b;
+  background: #2a1c1f;
+}
+
+.btn-danger:hover .tool-icon {
+  stroke: #f08a8e;
+}
+
+.btn.active .tool-icon {
+  stroke: #7fd4a0;
+}
+
+.timer-reset {
+  gap: 3px;
+}
+
+#timer-reset {
+  width: auto;
+  padding: 0 8px;
+  border-radius: 14px;
+}
+
+/* Settings popover (top layer, placed by presenter-main.js). */
+.settings-popover {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(320px, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  overflow: auto;
+  padding: 14px;
+  border: 1px solid #2d333b;
+  border-radius: 10px;
+  background: #161b22;
+  color: #d7dbe3;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  font-size: 12px;
+}
+
+.settings-popover:popover-open {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.popover-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.popover-note {
+  margin: 0;
+  color: #7d8590;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.shortcut-list dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  margin: 0;
+}
+
+.shortcut-list dt {
+  color: #aeb4bf;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+}
+
+.shortcut-list dd {
+  margin: 0;
+  color: #7d8590;
+}
+
+/* Secondary tool: a smaller button plus a muted hint that together are
+   exactly as tall as the other tool buttons. */
+/* One palette row for the pen or the laser: large, well-spaced swatches
+   so a finger hits the intended colour. */
+/* Where ink shows: page / slide label / all pages. */
+.ink-mode {
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+
+.ink-mode-btn {
+  appearance: none;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid #2d333b;
+  background: #1d222a;
+  color: #aeb4bf;
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.color-swatch.active {
-  border-color: #f4f7fb;
-  box-shadow: 0 0 0 1px #7fd4a0;
+.ink-mode-btn + .ink-mode-btn {
+  border-left-width: 0;
+}
+
+.ink-mode-btn:first-of-type {
+  border-radius: 4px 0 0 4px;
+}
+
+.ink-mode-btn:last-of-type {
+  border-radius: 0 4px 4px 0;
+}
+
+.ink-mode-btn:hover {
+  background: #252b35;
+}
+
+.ink-mode-btn.active {
+  background: #1f3a2b;
+  border-color: #7fd4a0;
+  color: #7fd4a0;
+}
+
+.ink-mode-btn.active + .ink-mode-btn {
+  border-left: 1px solid #7fd4a0;
+}
+
+.ink-mode-btn:has(+ .ink-mode-btn.active) {
+  border-right-color: #7fd4a0;
+}
+
+.toggle-btn[aria-pressed="true"] {
+  background: #1f3a2b;
+  border-color: #7fd4a0;
+  color: #7fd4a0;
 }
 
 .tool-icon {
@@ -1155,43 +1464,30 @@ button.timer:focus-visible {
 }
 
 .slide-control-panel {
-  margin-top: auto;
   padding-top: 10px;
   border-top: 1px solid #23272e;
 }
 
-.slide-control-panel .slide-controls {
-  display: grid;
-  grid-template-columns: 1fr 1.35fr;
-  gap: 8px;
+.slide-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .control-group {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 5px;
-}
-
-.zoom-group {
-  grid-template-columns: minmax(0, 1fr) minmax(62px, 1.35fr) minmax(0, 1fr);
+  display: flex;
+  gap: 6px;
 }
 
 .slide-control-panel .icon-btn,
-.slide-control-panel .zoom-level {
-  width: 100%;
-  min-width: 0;
-  height: 48px;
-  font-size: 24px;
+.slide-control-panel .toggle-btn {
+  min-width: 56px;
+  height: 40px;
 }
 
-.slide-control-panel .zoom-level {
-  font-size: 13px;
-}
-
-.meta > .hints {
-  flex: 0 0 auto;
-  margin-top: 0;
-  text-align: right;
+.slide-control-panel .icon-btn {
+  font-size: 18px;
 }
 
 @media (max-width: 1199px) {
@@ -1221,30 +1517,23 @@ button.timer:focus-visible {
   }
 
   .col-left.notes-collapsed {
-    grid-template-rows: minmax(300px, 60vh) 10px auto;
+    grid-template-rows: minmax(300px, 60vh) 0 0;
   }
 
   .col-right {
     grid-template-rows: minmax(220px, 45vh) 10px auto;
   }
 
-  .divider-col {
+  /* Stacked layout uses fixed row heights, so the splits do nothing here. */
+  .divider-col,
+  .divider-row {
     display: none;
   }
 
   .meta {
     min-width: 0;
-    min-height: 330px;
   }
 
-  .drawing-tools .btn {
-    min-height: 48px;
-  }
-
-  .tool-icon {
-    width: 30px;
-    height: 30px;
-  }
 }
 
 @media (max-width: 560px) {
@@ -1256,20 +1545,12 @@ button.timer:focus-visible {
     padding: 8px 10px;
   }
 
-  .meta {
+  .meta-inner {
     padding: 10px;
   }
 
   button.timer {
     font-size: 36px;
-  }
-
-  .drawing-tools {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .slide-control-panel .slide-controls {
-    grid-template-columns: 1fr;
   }
 
   .meta-top {
@@ -1427,4 +1708,48 @@ button.timer:focus-visible {
 
 .laser-dot.hidden {
   display: none;
+}
+
+/* Touch screens: bigger targets, and no keyboard hints nobody can use. */
+@media (pointer: coarse) {
+  .drawing-tools {
+    --tool-cell: 44px;
+    --tool-gap: 8px;
+    --group-gap: 18px;
+  }
+
+  .slide-control-panel .icon-btn,
+  .slide-control-panel .toggle-btn {
+    height: 46px;
+  }
+
+  .notes-toggle,
+  .zoom-chip {
+    min-height: 40px;
+  }
+
+  .ink-mode-btn {
+    height: 40px;
+  }
+
+  .settings-popover .setting-toggle {
+    min-height: 40px;
+  }
+
+  .meta-actions .btn {
+    min-height: 44px;
+  }
+
+  .timer-reset {
+    min-width: 40px;
+    min-height: 40px;
+  }
+}
+
+
+/* Touch-only screens have no keyboard: hide the shortcut hints. */
+@media (hover: none) and (pointer: coarse) {
+  .key-hint {
+    display: none;
+  }
 }

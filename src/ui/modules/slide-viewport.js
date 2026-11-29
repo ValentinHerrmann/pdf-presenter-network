@@ -1,12 +1,21 @@
 const MIN_SCALE = 1;
 const MAX_SCALE = 4;
 const SCALE_STEP = 0.25;
+// A touch swipe at 100% zoom changes slides when it is mostly horizontal.
+const SWIPE_MIN_PX = 60;
+const SWIPE_MAX_MS = 800;
 
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
 
-export function createSlideViewport({ viewport, content, canPan = () => true, onChange }) {
+export function createSlideViewport({
+  viewport,
+  content,
+  canPan = () => true,
+  onChange,
+  onSwipe = null,
+}) {
   let scale = 1;
   let offsetX = 0;
   let offsetY = 0;
@@ -18,6 +27,8 @@ export function createSlideViewport({ viewport, content, canPan = () => true, on
   let startY = 0;
   let startOffsetX = 0;
   let startOffsetY = 0;
+  // Candidate swipe: {id, x, y, t}; cancelled by a second finger.
+  let swipe = null;
 
   function bounds() {
     const contentWidth = content.offsetWidth * scale;
@@ -96,10 +107,17 @@ export function createSlideViewport({ viewport, content, canPan = () => true, on
       pinchDistance = Math.max(1, Math.hypot(second.x - first.x, second.y - first.y));
       pinchScale = scale;
       panPointerId = null;
+      swipe = null;
       event.preventDefault();
       return;
     }
-    if (scale <= MIN_SCALE || !canPan(event)) return;
+    if (scale <= MIN_SCALE) {
+      if (onSwipe && event.pointerType !== "mouse" && pointers.size === 1 && canPan(event)) {
+        swipe = { id: event.pointerId, x: event.clientX, y: event.clientY, t: performance.now() };
+      }
+      return;
+    }
+    if (!canPan(event)) return;
     panPointerId = event.pointerId;
     startX = event.clientX;
     startY = event.clientY;
@@ -128,6 +146,15 @@ export function createSlideViewport({ viewport, content, canPan = () => true, on
   });
 
   function endPointer(event) {
+    if (swipe && swipe.id === event.pointerId && event.type === "pointerup") {
+      const dx = event.clientX - swipe.x;
+      const dy = event.clientY - swipe.y;
+      const quick = performance.now() - swipe.t <= SWIPE_MAX_MS;
+      if (quick && Math.abs(dx) >= SWIPE_MIN_PX && Math.abs(dx) > Math.abs(dy) * 1.5) {
+        onSwipe(dx < 0 ? 1 : -1);
+      }
+    }
+    if (swipe?.id === event.pointerId) swipe = null;
     pointers.delete(event.pointerId);
     viewport.releasePointerCapture?.(event.pointerId);
     if (event.pointerId === panPointerId) panPointerId = null;
