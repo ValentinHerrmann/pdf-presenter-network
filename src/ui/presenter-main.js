@@ -174,7 +174,9 @@ export async function initPresenter() {
     ]);
     await linkLayer?.render(currentSlide);
     slideViewport.reset();
-    if (!remote) socket.send({ type: "slide", slide: currentSlide });
+    // A remote request that had to be clamped (e.g. from an audience still on
+    // a longer PDF) is corrected so the server agrees with what is shown.
+    if (!remote || target !== n) socket.send({ type: "slide", slide: currentSlide });
     overlay?.resize();
     scheduleTransition();
   }
@@ -211,7 +213,21 @@ export async function initPresenter() {
       socket.send({ type: "erase-strokes", slide: currentSlide, ids });
       flashAndRemove(currentSlide, ids);
     },
+    onStrokeEnd: () => {
+      if (pendingRemoteSlide === null) return;
+      const slide = pendingRemoteSlide;
+      pendingRemoteSlide = null;
+      followRemoteSlide(slide);
+    },
   });
+
+  // Audience slide changes wait until the stroke being drawn is finished,
+  // so the rest of it does not land on the next slide.
+  let pendingRemoteSlide = null;
+  function followRemoteSlide(slide) {
+    if (overlay.isDrawing()) pendingRemoteSlide = slide;
+    else if (slide !== currentSlide) show(slide, { remote: true });
+  }
 
   // Glow first so it is clear what goes away, then drop the strokes.
   const flashing = new Set();
@@ -307,7 +323,7 @@ export async function initPresenter() {
     } else if (msg.type === "audience-nav") {
       if (audienceNavToggle) audienceNavToggle.checked = !!msg.value;
     } else if (msg.type === "slide" && msg.by === "audience") {
-      if (msg.slide !== currentSlide) show(msg.slide, { remote: true });
+      followRemoteSlide(msg.slide);
     } else if (msg.type === "erase-strokes" && msg.slide && Array.isArray(msg.ids)) {
       flashAndRemove(msg.slide, msg.ids);
     } else if (msg.type === "stroke" && msg.slide && msg.id) {

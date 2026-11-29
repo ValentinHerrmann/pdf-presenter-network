@@ -36,6 +36,15 @@ describe("scribble detection", () => {
     }));
     expect(isScribble(circle, W, H)).toBe(false);
     expect(isScribble(path([100, 100], [120, 150], [140, 110], [160, 150], [180, 100]), W, H)).toBe(false);
+    // Cursive "mmm": many up-down reversals, but it advances sideways.
+    expect(
+      isScribble(
+        path([100, 140], [110, 100], [120, 140], [130, 100], [140, 140], [150, 100], [160, 140],
+          [170, 100], [180, 140], [190, 100], [200, 140], [210, 100], [220, 140]),
+        W,
+        H,
+      ),
+    ).toBe(false);
     // Hand jitter on a straight line is not a reversal.
     expect(isScribble(path([100, 100], [200, 100], [198, 101], [300, 100], [298, 101], [400, 100], [398, 101], [500, 100], [498, 100]), W, H)).toBe(false);
   });
@@ -48,7 +57,9 @@ describe("scribble detection", () => {
       { id: "covered", points: path([140, 115], [145, 118]), width: 4 },
       { id: "far", points: path([600, 300], [700, 320]), width: 4 },
       { id: "near-but-outside", points: path([150, 90], [600, 60]), width: 4 },
+      // A fast line sampled only at its ends, crossing the scribble.
+      { id: "sparse", points: [{ x: 130 / W, y: 20 / H }, { x: 170 / W, y: 250 / H }], width: 4 },
     ];
-    expect(findScribbleTargets(scribble, strokes, W, H)).toEqual(["crossed", "covered"]);
+    expect(findScribbleTargets(scribble, strokes, W, H)).toEqual(["crossed", "covered", "sparse"]);
   });
 });

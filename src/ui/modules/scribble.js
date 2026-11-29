@@ -58,12 +58,12 @@ export function isScribble(points, width, height) {
   const spanX = box.maxX - box.minX;
   const spanY = box.maxY - box.minY;
   if (Math.max(spanX, spanY) < MIN_EXTENT_PX) return false;
-  // Either axis: a scratch-out can go side to side or up and down.
-  const reversals = Math.max(
-    countReversals(pixels.map((point) => point.x), spanX),
-    countReversals(pixels.map((point) => point.y), spanY),
-  );
-  return reversals >= MIN_REVERSALS;
+  // Reversals must run along the longer axis: a scratch-out sweeps back and
+  // forth across its whole extent. Handwriting such as "mmm" or "www" also
+  // reverses often, but up and down while it advances along the longer axis.
+  const horizontal = spanX >= spanY;
+  const values = pixels.map((point) => (horizontal ? point.x : point.y));
+  return countReversals(values, horizontal ? spanX : spanY) >= MIN_REVERSALS;
 }
 
 function orientation(a, b, c) {
@@ -98,8 +98,13 @@ export function findScribbleTargets(scribble, strokes, width, height) {
   for (const stroke of strokes) {
     if (stroke.id === scribble.id || !stroke.points?.length) continue;
     const pixels = toPixels(stroke.points, width, height);
+    const own = boundingBox(pixels);
+    const overlaps =
+      own.maxX >= box.minX - pad && own.minX <= box.maxX + pad &&
+      own.maxY >= box.minY - pad && own.minY <= box.maxY + pad;
+    if (!overlaps) continue;
+    // Sparse strokes (a fast straight line) may cross with no point inside.
     const contained = pixels.filter(inside).length;
-    if (contained === 0) continue;
     if (contained / pixels.length >= CONTAINED_FRACTION || crossesPath(path, pixels)) {
       targets.push(stroke.id);
     }

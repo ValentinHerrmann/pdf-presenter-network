@@ -41,6 +41,7 @@ export function createOverlay({
   onErase = () => {},
   onLaser = () => {},
   onScribbleErase = () => {},
+  onStrokeEnd = () => {},
 }) {
   const context = overlay.getContext("2d");
   // Stroke id → glow start time, for strokes about to be erased.
@@ -198,6 +199,7 @@ export function createOverlay({
     activeStroke = null;
     activePointerId = null;
     if (!finished.erase) detectScribble(finished.stroke);
+    onStrokeEnd();
   }
 
   // A scratch-out over existing ink erases it; anywhere else it stays ink.
@@ -235,5 +237,12 @@ export function createOverlay({
 
   setInteractive(interactive);
 
-  return { resize, redraw, setLaser, setInteractive, flash };
+  return {
+    resize,
+    redraw,
+    setLaser,
+    setInteractive,
+    flash,
+    isDrawing: () => activeStroke !== null,
+  };
 }
