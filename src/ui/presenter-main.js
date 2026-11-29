@@ -254,18 +254,23 @@ export async function initPresenter() {
     canPan: () => selectedTool === "link",
     onSwipe: (direction) => show(currentSlide + direction),
     onChange: ({ scale, offsetX, offsetY }) => {
+      // Zoom is by wheel or pinch on the slide; the chip only shows the
+      // level while zoomed and resets it on click.
       const zoomReset = document.getElementById("zoom-reset");
-      if (zoomReset) zoomReset.textContent = `${Math.round(scale * 100)}%`;
+      if (zoomReset) {
+        zoomReset.textContent = `${Math.round(scale * 100)}%`;
+        zoomReset.classList.toggle("hidden", scale <= 1.001);
+      }
       socket.send({ type: "viewport", scale, offsetX, offsetY });
     },
   });
 
   document.getElementById("prev-slide")?.addEventListener("click", () => show(currentSlide - 1));
   document.getElementById("next-slide")?.addEventListener("click", () => show(currentSlide + 1));
-  document.getElementById("zoom-in")?.addEventListener("click", slideViewport.zoomIn);
-  document.getElementById("zoom-out")?.addEventListener("click", slideViewport.zoomOut);
   document.getElementById("zoom-reset")?.addEventListener("click", slideViewport.reset);
-  notesToggle?.addEventListener("click", () => {
+  // The toggle sits in the slide's title bar, away from where the palm rests
+  // while annotating.
+  function toggleNotes() {
     notesHidden = !notesHidden;
     notesPanel?.classList.toggle("notes-hidden", notesHidden);
     leftColumn?.classList.toggle("notes-collapsed", notesHidden);
@@ -273,8 +278,21 @@ export async function initPresenter() {
     notesToggle.setAttribute("aria-expanded", String(!notesHidden));
     notesToggle.title = notesHidden ? "Show speaker notes" : "Hide speaker notes";
     notesToggle.setAttribute("aria-label", notesToggle.title);
+    notesToggle.title += " (N)";
     slideViewport.resize();
-  });
+    overlay.resize();
+  }
+  notesToggle?.addEventListener("click", toggleNotes);
+
+  // One colour row, showing the palette of the pen or the laser (whichever
+  // was picked last), so swatches can be large and well apart.
+  const colorRowLabel = document.getElementById("color-row-label");
+  function showPalette(tool) {
+    for (const palette of document.querySelectorAll("[data-palette]")) {
+      palette.hidden = palette.dataset.palette !== tool;
+    }
+    if (colorRowLabel) colorRowLabel.textContent = tool === "laser" ? "Laser" : "Pen";
+  }
 
   for (const button of document.querySelectorAll("[data-tool]")) {
     button.addEventListener("click", () => {
@@ -284,6 +302,7 @@ export async function initPresenter() {
         candidate.classList.toggle("active", active);
         candidate.setAttribute("aria-pressed", String(active));
       }
+      if (selectedTool === "pen" || selectedTool === "laser") showPalette(selectedTool);
       overlay.setInteractive(selectedTool !== "link");
       linkLayerEl?.classList.toggle("active", selectedTool === "link");
     });
@@ -461,6 +480,14 @@ export async function initPresenter() {
       toggleBlack();
     } else if (ev.key === "r" || ev.key === "R") {
       timer.reset();
+    } else if (ev.key === "n" || ev.key === "N") {
+      toggleNotes();
+    } else if (ev.key === "+" || ev.key === "=") {
+      slideViewport.zoomIn();
+    } else if (ev.key === "-") {
+      slideViewport.zoomOut();
+    } else if (ev.key === "0") {
+      slideViewport.reset();
     } else if (ev.key === "g" || ev.key === "G") {
       ev.preventDefault();
       gridView.open();

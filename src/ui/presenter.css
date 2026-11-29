@@ -232,8 +232,14 @@ body.presenter {
   grid-row: 3;
 }
 
+/* Collapsed notes take no space; the toggle lives in the slide title bar. */
 .col-left.notes-collapsed {
-  grid-template-rows: minmax(220px, 1fr) 10px auto;
+  grid-template-rows: minmax(220px, 1fr) 0 0;
+}
+
+.col-left.notes-collapsed > .notes,
+.col-left.notes-collapsed > .divider-row {
+  display: none;
 }
 
 .notes.notes-hidden .notes-body,
@@ -353,6 +359,32 @@ body.presenter {
 
 .current-title {
   justify-content: space-between;
+  padding-block: 5px;
+}
+
+.current-title-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.zoom-chip {
+  appearance: none;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid #3a4049;
+  border-radius: 14px;
+  background: #1d222a;
+  color: #d7dbe3;
+  font: inherit;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+
+.zoom-chip.hidden {
+  display: none;
 }
 
 .slide-controls {
@@ -396,12 +428,12 @@ body.presenter {
 
 .notes-toggle {
   appearance: none;
-  min-height: 40px;
+  min-height: 30px;
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  margin: -5px 0;
-  padding: 7px 11px;
+  margin: 0;
+  padding: 3px 11px;
   border: 1px solid #3a4049;
   border-radius: 4px;
   background: #1d222a;
@@ -423,11 +455,10 @@ body.presenter {
 .notes-toggle .button-icon {
   color: #7fd4a0;
   font-size: 18px;
-  transform: rotate(180deg);
 }
 
-.notes.notes-hidden .notes-toggle .button-icon {
-  transform: rotate(0deg);
+.notes-toggle[aria-expanded="true"] .button-icon {
+  transform: rotate(180deg);
 }
 
 .zoom-level {
@@ -1126,14 +1157,11 @@ button.timer:focus-visible {
 }
 
 .drawing-tools {
-  /* Swatch size drives the height of a pen/laser group; the eraser group
-     is sized from the same values so it is never taller. */
-  --tool-btn-h: 38px;
-  --swatch-size: 22px;
-  --tool-gap: 5px;
+  --tool-btn-h: 40px;
+  --tool-gap: 6px;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 0.85fr);
-  align-items: start;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: stretch;
   gap: var(--tool-gap);
 }
 
@@ -1149,39 +1177,57 @@ button.timer:focus-visible {
 .drawing-tool-group {
   display: flex;
   flex-direction: column;
-  gap: var(--tool-gap);
   min-width: 0;
 }
 
-/* Secondary tool: smaller button plus a muted hint, never taller than the
-   pen/laser groups next to it. */
+/* Secondary tool: a smaller button plus a muted hint that together are
+   exactly as tall as the other tool buttons. */
 .eraser-group {
-  gap: 3px;
-  max-height: calc(var(--tool-btn-h) + var(--tool-gap) + var(--swatch-size));
+  gap: 2px;
+  height: var(--tool-btn-h);
   overflow: hidden;
 }
 
 .drawing-tools .eraser-group .btn {
+  flex: 1 1 auto;
   min-height: 0;
-  height: calc(var(--tool-btn-h) - 8px);
-  padding: 4px;
+  padding: 2px;
 }
 
 .eraser-group .tool-icon {
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
 }
 
 .tool-note {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  flex: 0 0 auto;
   overflow: hidden;
   color: #5a6270;
   font-size: 10px;
-  line-height: 1.2;
+  line-height: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   text-align: center;
+}
+
+/* One palette row for the pen or the laser: large, well-spaced swatches
+   so a finger hits the intended colour. */
+.color-row {
+  --swatch-size: 26px;
+  --swatch-gap: 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: calc(var(--swatch-size) + 8px);
+}
+
+.color-row-label {
+  width: 44px;
+  color: #5a6270;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
 }
 
 /* Where ink shows: page / slide label / all pages. */
@@ -1192,7 +1238,8 @@ button.timer:focus-visible {
 }
 
 .ink-mode-label {
-  margin-right: 8px;
+  width: 44px;
+  margin-right: 12px;
   color: #5a6270;
   font-size: 10px;
   font-weight: 600;
@@ -1254,8 +1301,12 @@ button.timer:focus-visible {
 
 .color-swatches {
   display: flex;
-  justify-content: center;
-  gap: 5px;
+  align-items: center;
+  gap: var(--swatch-gap, 8px);
+}
+
+.color-swatches[hidden] {
+  display: none;
 }
 
 .color-swatch {
@@ -1265,7 +1316,7 @@ button.timer:focus-visible {
   border: 2px solid transparent;
   border-radius: 50%;
   background: var(--swatch-color);
-  box-shadow: 0 0 0 1px #4a5260;
+  box-shadow: 0 0 0 1px #8a93a3;
   cursor: pointer;
 }
 
@@ -1296,8 +1347,8 @@ button.timer:focus-visible {
 
 .slide-control-panel .slide-controls {
   display: grid;
-  grid-template-columns: 1fr 1fr 1.35fr;
-  gap: 8px;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
 }
 
 .control-group {
@@ -1306,20 +1357,15 @@ button.timer:focus-visible {
   gap: 5px;
 }
 
-.zoom-group {
-  grid-template-columns: minmax(0, 1fr) minmax(62px, 1.35fr) minmax(0, 1fr);
-}
-
 .slide-control-panel .icon-btn,
-.slide-control-panel .zoom-level {
+.slide-control-panel .toggle-btn {
   width: 100%;
   min-width: 0;
-  height: 48px;
-  font-size: 24px;
+  height: 40px;
 }
 
-.slide-control-panel .zoom-level {
-  font-size: 13px;
+.slide-control-panel .icon-btn {
+  font-size: 18px;
 }
 
 .meta > .hints {
@@ -1355,7 +1401,7 @@ button.timer:focus-visible {
   }
 
   .col-left.notes-collapsed {
-    grid-template-rows: minmax(300px, 60vh) 10px auto;
+    grid-template-rows: minmax(300px, 60vh) 0 0;
   }
 
   .col-right {
@@ -1373,7 +1419,7 @@ button.timer:focus-visible {
   }
 
   .drawing-tools {
-    --tool-btn-h: 48px;
+    --tool-btn-h: 46px;
   }
 
   .tool-icon {
@@ -1403,9 +1449,6 @@ button.timer:focus-visible {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .eraser-group {
-    max-height: none;
-  }
 
   .slide-control-panel .slide-controls {
     grid-template-columns: 1fr;
@@ -1571,9 +1614,23 @@ button.timer:focus-visible {
 /* Touch screens: bigger targets, and no keyboard hints nobody can use. */
 @media (pointer: coarse) {
   .drawing-tools {
-    --tool-btn-h: 44px;
-    --swatch-size: 28px;
-    --tool-gap: 6px;
+    --tool-btn-h: 46px;
+    --tool-gap: 8px;
+  }
+
+  .color-row {
+    --swatch-size: 34px;
+    --swatch-gap: 22px;
+  }
+
+  .slide-control-panel .icon-btn,
+  .slide-control-panel .toggle-btn {
+    height: 46px;
+  }
+
+  .notes-toggle,
+  .zoom-chip {
+    min-height: 40px;
   }
 
   .ink-mode-btn {
