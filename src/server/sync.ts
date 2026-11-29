@@ -21,6 +21,8 @@ interface SyncState {
   slide: number;
   frozen: boolean;
   black: boolean;
+  /** Whether audience devices may change slides. */
+  audienceNav: boolean;
   viewport: ViewportState;
   strokes: Record<string, Stroke[]>;
 }
@@ -40,6 +42,7 @@ interface ClientMessage {
   y?: unknown;
   hidden?: unknown;
   id?: unknown;
+  ids?: unknown;
   points?: unknown;
   color?: unknown;
   width?: unknown;
@@ -111,6 +114,15 @@ function validStroke(message: ClientMessage): message is ClientMessage & {
   );
 }
 
+function validIds(value: unknown): value is string[] {
+  return (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.length <= MAX_STROKES_PER_SLIDE &&
+    value.every((id) => typeof id === "string" && id.length > 0 && id.length <= 100)
+  );
+}
+
 function broadcast(clients: Set<WebSocket>, message: object): void {
   const encoded = JSON.stringify(message);
   for (const client of clients) {
@@ -124,6 +136,7 @@ function snapshot(state: SyncState): object {
     slide: state.slide,
     frozen: state.frozen,
     black: state.black,
+    audienceNav: state.audienceNav,
     viewport: state.viewport,
     strokes: state.strokes,
   };
@@ -167,6 +180,7 @@ export function attachSyncServer(server: Server): SyncServer {
     slide: 1,
     frozen: false,
     black: false,
+    audienceNav: true,
     viewport: { scale: 1, offsetX: 0, offsetY: 0 },
     strokes: {},
   });
@@ -214,6 +228,11 @@ export function attachSyncServer(server: Server): SyncServer {
         if (typeof message.value !== "boolean") return;
         state.black = message.value;
         publish({ type: "black", value: state.black });
+        break;
+      case "audience-nav":
+        if (typeof message.value !== "boolean") return;
+        state.audienceNav = message.value;
+        publish({ type: "audience-nav", value: state.audienceNav });
         break;
       case "cursor":
         if (message.hidden === true) {
@@ -263,12 +282,31 @@ export function attachSyncServer(server: Server): SyncServer {
           });
         }
         break;
+      case "erase-strokes":
+        // Scribble-to-erase: the scratch-out and what it covers, at once.
+        if (!validSlide(message.slide) || !validIds(message.ids)) return;
+        {
+          const key = String(message.slide);
+          const ids = new Set(message.ids);
+          state.strokes[key] = (state.strokes[key] ?? []).filter((stroke) => !ids.has(stroke.id));
+          publish({ type: "erase-strokes", slide: message.slide, ids: [...ids] });
+        }
+        break;
       case "clear-slide":
         if (!validSlide(message.slide)) return;
         delete state.strokes[String(message.slide)];
         publish({ type: "clear-slide", slide: message.slide });
         break;
     }
+  }
+
+  /** Audiences may only change slides, and only when the presenter allows it. */
+  function applyAudienceMessage(message: ClientMessage): void {
+    if (message.type !== "slide" || !validSlide(message.slide)) return;
+    if (!state.audienceNav || state.frozen) return;
+    state.slide = message.slide;
+    // Tagged so the presenter follows it but ignores echoes of its own.
+    publish({ type: "slide", slide: state.slide, by: "audience" });
   }
 
   /** Events after `since`, or a snapshot when the client is new or too far behind. */
@@ -299,7 +337,9 @@ export function attachSyncServer(server: Server): SyncServer {
         return "handled";
       }
       if (body && typeof body === "object") {
-        applyPresenterMessage(body as ClientMessage);
+        const message = body as ClientMessage;
+        if (message.role === "audience") applyAudienceMessage(message);
+        else applyPresenterMessage(message);
       }
       send(res, 204, "");
       return "handled";
@@ -349,8 +389,9 @@ export function attachSyncServer(server: Server): SyncServer {
         return;
       }
 
-      if (roles.get(client) !== "presenter") return;
-      applyPresenterMessage(message);
+      const role = roles.get(client);
+      if (role === "presenter") applyPresenterMessage(message);
+      else if (role === "audience") applyAudienceMessage(message);
     });
 
     client.on("close", () => {

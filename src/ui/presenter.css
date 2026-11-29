@@ -144,6 +144,42 @@ body.audience {
   background: rgba(255, 255, 255, 0.25);
 }
 
+/* Audience slide navigation: shown near the bottom edge on hover, always
+   (faintly) on touch screens. Hidden when the presenter disallows it. */
+.audience-nav {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 6px;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.audience-nav.visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.audience-nav .toolbar-btn {
+  padding: 8px 18px;
+  font-size: 14px;
+}
+
+@media (hover: none) {
+  .audience-nav {
+    opacity: 0.35;
+    pointer-events: auto;
+  }
+}
+
+body.audience.nav-disabled .audience-nav {
+  display: none;
+}
+
 /* ==========================================================================
    Presenter view
    ========================================================================== */
@@ -1035,6 +1071,21 @@ button.timer:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.setting-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #aeb4bf;
+  font-size: 12px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.setting-toggle input {
+  margin: 0;
+  accent-color: #2563eb;
 }
 
 .control-label {

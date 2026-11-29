@@ -155,7 +155,7 @@ export async function initPresenter() {
     getCurrentSlide: () => currentSlide,
   });
 
-  async function show(n) {
+  async function show(n, { remote = false } = {}) {
     const target = clampSlide(n, total);
     const slideChanged = target !== currentSlide;
     await editor.flushPending();
@@ -174,7 +174,7 @@ export async function initPresenter() {
     ]);
     await linkLayer?.render(currentSlide);
     slideViewport.reset();
-    socket.send({ type: "slide", slide: currentSlide });
+    if (!remote) socket.send({ type: "slide", slide: currentSlide });
     overlay?.resize();
     scheduleTransition();
   }
@@ -206,6 +206,31 @@ export async function initPresenter() {
       socket.send({ type: "erase-stroke", slide: currentSlide, id });
     },
     onLaser: (point) => socket.send({ type: "cursor", ...point, color: laserColor }),
+    onScribbleErase: (scribbleId, targetIds) => {
+      const ids = [...targetIds, scribbleId];
+      socket.send({ type: "erase-strokes", slide: currentSlide, ids });
+      flashAndRemove(currentSlide, ids);
+    },
+  });
+
+  // Glow first so it is clear what goes away, then drop the strokes.
+  const flashing = new Set();
+  function flashAndRemove(slide, ids) {
+    const fresh = ids.filter((id) => !flashing.has(`${slide}:${id}`));
+    if (fresh.length === 0) return;
+    for (const id of fresh) flashing.add(`${slide}:${id}`);
+    const remove = () => {
+      const gone = new Set(fresh);
+      for (const id of fresh) flashing.delete(`${slide}:${id}`);
+      strokesBySlide.set(slide, strokesForSlide(slide).filter((stroke) => !gone.has(stroke.id)));
+    };
+    if (slide === currentSlide) overlay.flash(fresh, remove);
+    else remove();
+  }
+
+  const audienceNavToggle = document.getElementById("audience-nav-toggle");
+  audienceNavToggle?.addEventListener("change", () => {
+    socket.send({ type: "audience-nav", value: audienceNavToggle.checked });
   });
 
   linkLayer = createLinkLayer({
@@ -278,6 +303,13 @@ export async function initPresenter() {
         strokesBySlide.set(Number(slide), strokes);
       }
       overlay.redraw();
+      if (audienceNavToggle) audienceNavToggle.checked = msg.audienceNav !== false;
+    } else if (msg.type === "audience-nav") {
+      if (audienceNavToggle) audienceNavToggle.checked = !!msg.value;
+    } else if (msg.type === "slide" && msg.by === "audience") {
+      if (msg.slide !== currentSlide) show(msg.slide, { remote: true });
+    } else if (msg.type === "erase-strokes" && msg.slide && Array.isArray(msg.ids)) {
+      flashAndRemove(msg.slide, msg.ids);
     } else if (msg.type === "stroke" && msg.slide && msg.id) {
       const strokes = strokesBySlide.get(msg.slide) ?? [];
       const index = strokes.findIndex((stroke) => stroke.id === msg.id);

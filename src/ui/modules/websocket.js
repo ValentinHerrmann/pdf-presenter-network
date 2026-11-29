@@ -115,7 +115,7 @@ export function createWebSocketTransport(role) {
         await fetch(SYNC_URL, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(message),
+          body: JSON.stringify({ ...message, role }),
         });
         outbox.shift();
       } catch {

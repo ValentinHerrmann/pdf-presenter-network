@@ -23,6 +23,7 @@ export async function initAudience() {
 
   let currentSlide = 1;
   let frozenAt = null;
+  let navAllowed = true;
   const socket = createWebSocketTransport("audience");
   const strokesBySlide = new Map();
 
@@ -95,6 +96,29 @@ export async function initAudience() {
       freezeIndicator.classList.add("hidden");
       show(currentSlide);
     }
+    updateNavAvailability();
+  }
+
+  // Audience navigation: ask the server; its broadcast moves everyone,
+  // presenter included. It refuses while frozen or when not allowed.
+  function canNavigate() {
+    return navAllowed && frozenAt === null;
+  }
+
+  function updateNavAvailability() {
+    document.body.classList.toggle("nav-disabled", !canNavigate());
+  }
+
+  function requestSlide(n) {
+    if (!canNavigate()) return;
+    const slide = clampSlide(n, total);
+    if (slide === currentSlide) return;
+    socket.send({ type: "slide", slide });
+  }
+
+  function setNavAllowed(value) {
+    navAllowed = value;
+    updateNavAvailability();
   }
 
   function setBlack(on) {
@@ -132,6 +156,22 @@ export async function initAudience() {
         if (msg.slide === currentSlide) overlay.redraw();
         break;
       }
+      case "audience-nav":
+        setNavAllowed(!!msg.value);
+        break;
+      case "erase-strokes": {
+        if (!Array.isArray(msg.ids)) break;
+        const slide = msg.slide;
+        const ids = new Set(msg.ids);
+        const remove = () =>
+          strokesBySlide.set(
+            slide,
+            (strokesBySlide.get(slide) ?? []).filter((stroke) => !ids.has(stroke.id)),
+          );
+        if (slide === currentSlide) overlay.flash(msg.ids, remove);
+        else remove();
+        break;
+      }
       case "erase-stroke":
         strokesBySlide.set(
           msg.slide,
@@ -161,6 +201,7 @@ export async function initAudience() {
         show(msg.slide).then(() => setFrozen(!!msg.frozen));
         slideViewport.setState(msg.viewport);
         setBlack(!!msg.black);
+        setNavAllowed(msg.audienceNav !== false);
         break;
     }
   });
@@ -229,12 +270,56 @@ export async function initAudience() {
     window.open(presenterUrl, "_blank");
   });
 
-  // Audience navigation is presenter-authoritative over the network.
+  // Bottom navigation buttons appear when the pointer nears the bottom.
+  const nav = document.getElementById("audience-nav");
+  let navHideTimer = null;
+  window.addEventListener("mousemove", (ev) => {
+    if (!nav) return;
+    if (ev.clientY > window.innerHeight - 100) {
+      nav.classList.add("visible");
+      clearTimeout(navHideTimer);
+      navHideTimer = setTimeout(() => {
+        if (!nav.matches(":hover")) nav.classList.remove("visible");
+      }, 1500);
+    } else if (!nav.matches(":hover")) {
+      nav.classList.remove("visible");
+    }
+  });
+  document.getElementById("audience-prev")?.addEventListener("click", () => requestSlide(currentSlide - 1));
+  document.getElementById("audience-next")?.addEventListener("click", () => requestSlide(currentSlide + 1));
+
+  // Same keys as the presenter (clickers often send Up/Down or PageUp/Down).
   window.addEventListener("keydown", (ev) => {
     if (ev.key === "p" || ev.key === "P") {
       window.open(presenterUrl, "pdf-presenter-presenter");
+    } else if (ev.key === "ArrowRight" || ev.key === "ArrowDown" || ev.key === "PageDown" || ev.key === " ") {
+      ev.preventDefault();
+      requestSlide(currentSlide + 1);
+    } else if (ev.key === "ArrowLeft" || ev.key === "ArrowUp" || ev.key === "PageUp") {
+      ev.preventDefault();
+      requestSlide(currentSlide - 1);
+    } else if (ev.key === "Home") {
+      requestSlide(1);
+    } else if (ev.key === "End") {
+      requestSlide(total);
     }
   });
+
+  // Horizontal swipe on touch screens: left for next, right for previous.
+  let swipeStart = null;
+  stage.addEventListener("touchstart", (ev) => {
+    swipeStart = ev.touches.length === 1
+      ? { x: ev.touches[0].clientX, y: ev.touches[0].clientY }
+      : null;
+  }, { passive: true });
+  stage.addEventListener("touchend", (ev) => {
+    if (!swipeStart || ev.changedTouches.length !== 1) return;
+    const dx = ev.changedTouches[0].clientX - swipeStart.x;
+    const dy = ev.changedTouches[0].clientY - swipeStart.y;
+    swipeStart = null;
+    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    requestSlide(currentSlide + (dx < 0 ? 1 : -1));
+  }, { passive: true });
 
   window.addEventListener("resize", () => {
     if (frozenAt === null) {
