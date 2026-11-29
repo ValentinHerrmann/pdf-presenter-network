@@ -284,44 +284,54 @@ export async function initPresenter() {
   }
   notesToggle?.addEventListener("click", toggleNotes);
 
-  // One colour row, showing the palette of the pen or the laser (whichever
-  // was picked last), so swatches can be large and well apart.
-  const colorRowLabel = document.getElementById("color-row-label");
-  function showPalette(tool) {
-    for (const palette of document.querySelectorAll("[data-palette]")) {
-      palette.hidden = palette.dataset.palette !== tool;
-    }
-    if (colorRowLabel) colorRowLabel.textContent = tool === "laser" ? "Laser" : "Pen";
-  }
-
-  for (const button of document.querySelectorAll("[data-tool]")) {
+  // The colour buttons are the tools: one tap picks pen or laser and its
+  // colour. Pen and laser remember their colours separately.
+  const toolButtons = [...document.querySelectorAll("[data-tool]")];
+  for (const button of toolButtons) {
     button.addEventListener("click", () => {
       selectedTool = button.dataset.tool;
-      for (const candidate of document.querySelectorAll("[data-tool]")) {
+      const color = button.dataset.color;
+      if (color && selectedTool === "pen") penColor = color;
+      if (color && selectedTool === "laser") laserColor = color;
+      for (const candidate of toolButtons) {
         const active = candidate === button;
         candidate.classList.toggle("active", active);
         candidate.setAttribute("aria-pressed", String(active));
       }
-      if (selectedTool === "pen" || selectedTool === "laser") showPalette(selectedTool);
       overlay.setInteractive(selectedTool !== "link");
       linkLayerEl?.classList.toggle("active", selectedTool === "link");
     });
   }
-  for (const button of document.querySelectorAll("[data-color]")) {
-    button.addEventListener("click", () => {
-      const color = button.dataset.color;
-      const target = button.dataset.colorTarget;
-      if (!color || (target !== "pen" && target !== "laser")) return;
-      if (target === "pen") penColor = color;
-      else laserColor = color;
-      document.querySelector(`[data-tool="${target}"]`)?.click();
-      for (const candidate of document.querySelectorAll(`[data-color-target="${target}"]`)) {
-        const active = candidate === button;
-        candidate.classList.toggle("active", active);
-        candidate.setAttribute("aria-pressed", String(active));
-      }
-    });
+
+  // Settings popover (native popover: Esc and outside taps close it). It
+  // lives in the top layer, positioned next to its button.
+  const settingsBtn = document.getElementById("settings-btn");
+  const settingsPopover = document.getElementById("settings-popover");
+  function placeSettings() {
+    if (!settingsBtn || !settingsPopover) return;
+    const margin = 8;
+    const anchor = settingsBtn.getBoundingClientRect();
+    const box = settingsPopover.getBoundingClientRect();
+    const left = Math.min(
+      Math.max(margin, anchor.right - box.width),
+      window.innerWidth - box.width - margin,
+    );
+    const below = anchor.bottom + 6;
+    const top = below + box.height <= window.innerHeight - margin
+      ? below
+      : Math.max(margin, anchor.top - 6 - box.height);
+    settingsPopover.style.left = `${left}px`;
+    settingsPopover.style.top = `${top}px`;
   }
+  settingsPopover?.addEventListener("toggle", (ev) => {
+    const open = ev.newState === "open";
+    settingsBtn?.setAttribute("aria-expanded", String(open));
+    settingsBtn?.classList.toggle("active", open);
+    if (open) placeSettings();
+  });
+  window.addEventListener("resize", () => {
+    if (settingsPopover?.matches(":popover-open")) placeSettings();
+  });
   linkLayerEl?.classList.add("active");
 
   socket.onMessage((msg) => {

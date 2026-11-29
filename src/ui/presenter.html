@@ -17,9 +17,10 @@
             <span>Current</span>
             <span class="current-title-actions">
               <button type="button" id="zoom-reset" class="zoom-chip hidden" title="Reset zoom (0)" aria-label="Reset zoom">100%</button>
-              <button type="button" id="toggle-notes" class="notes-toggle" title="Show speaker notes (N)" aria-label="Show speaker notes" aria-expanded="false" aria-controls="notes-panel">
+              <button type="button" id="toggle-notes" class="notes-toggle" title="Show speaker notes (N)" aria-label="Show speaker notes" aria-expanded="false" aria-controls="notes-panel" aria-keyshortcuts="N">
                 <span class="button-icon" aria-hidden="true">▾</span>
                 <span>Speaker notes</span>
+                <kbd class="key-hint">N</kbd>
               </button>
             </span>
           </header>
@@ -70,9 +71,9 @@
           <div class="meta-top">
             <div class="timer-row">
               <button type="button" id="timer" class="timer" title="Click to pause / resume (R to reset)" aria-label="Timer — click to pause or resume">00:00</button>
-              <button type="button" id="timer-reset" class="timer-reset" title="Reset timer (R)" aria-label="Reset timer">↺</button>
+              <button type="button" id="timer-reset" class="timer-reset" title="Reset timer (R)" aria-label="Reset timer" aria-keyshortcuts="R"><span aria-hidden="true">↺</span><kbd class="key-hint">R</kbd></button>
               <span class="slide-timer" title="Time on current slide"><span class="slide-timer-label">Slide</span><span id="slide-timer-value" aria-label="Time on current slide">00:00</span></span>
-              <button type="button" id="slide-timer-reset" class="timer-reset" title="Reset slide timer" aria-label="Reset slide timer">↺</button>
+              <button type="button" id="slide-timer-reset" class="timer-reset" title="Reset slide timer" aria-label="Reset slide timer"><span aria-hidden="true">↺</span></button>
             </div>
             <div class="slide-status">
               <span class="counter" id="counter">– / –</span>
@@ -80,79 +81,102 @@
             </div>
           </div>
           <div class="meta-actions">
-            <a id="back-to-list" class="btn hidden" href="/list">← All PDFs</a>
-            <button type="button" id="grid-btn" class="btn" title="Show slide grid (G)" aria-label="Show slide grid"><span class="button-icon" aria-hidden="true">▦</span><span>Grid</span></button>
-            <button type="button" id="open-audience" class="btn" title="Open audience view (new tab)" aria-label="Open audience view"><span class="button-icon" aria-hidden="true">↗</span><span>Audience</span></button>
-            <button type="button" id="stop-presenting" class="btn hidden" title="End the presentation: audience screens show the waiting page and close">Stop presenting</button>
+            <a id="back-to-list" class="btn icon-key-btn hidden" href="/list" title="Back to all PDFs" aria-label="Back to all PDFs">
+              <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6h10M10 12h10M10 18h10" /><path d="M6 8 2 12l4 4" /></svg>
+            </a>
+            <button type="button" id="grid-btn" class="btn icon-key-btn" title="Slide grid (G)" aria-label="Show slide grid" aria-keyshortcuts="G">
+              <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg>
+              <kbd class="key-hint">G</kbd>
+            </button>
+            <button type="button" id="open-audience" class="btn icon-key-btn" title="Open audience view (new tab)" aria-label="Open audience view">
+              <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5" /><path d="M15 3h6v6" /><path d="m10 14 11-11" /></svg>
+            </button>
+            <button type="button" id="stop-presenting" class="btn icon-key-btn btn-danger hidden" title="Stop presenting: audience screens show the waiting page and close" aria-label="Stop presenting">
+              <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><rect x="9" y="9" width="6" height="6" rx="1" /></svg>
+            </button>
             <button type="button" id="update-btn" class="btn btn-primary hidden">Update</button>
+            <button type="button" id="settings-btn" class="btn icon-key-btn settings-btn" popovertarget="settings-popover" title="Settings and shortcuts" aria-label="Settings and shortcuts">
+              <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
+            </button>
           </div>
           <div class="tool-section">
-            <div class="control-label">Tools</div>
+            <div class="control-label"><span>Tools</span><span class="control-note">scribble over ink to erase</span></div>
             <div class="drawing-tools" role="toolbar" aria-label="Drawing tools">
-              <button type="button" class="btn tool-btn active" data-tool="link" aria-label="Link" title="Link" aria-pressed="true">
+              <button type="button" class="btn tool-btn tool-tall active" data-tool="link" aria-label="Pointer: follow links, swipe, pan" title="Pointer: follow links, swipe, pan" aria-pressed="true">
                 <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V5a2 2 0 0 1 4 0v4h1V3a2 2 0 1 1 4 0v6h1V5a2 2 0 1 1 4 0v9c0 4-3 7-7 7h-2c-2 0-3-1-4-2l-4-5a2 2 0 0 1 3-3l2 2Z" /></svg>
               </button>
-              <button type="button" class="btn tool-btn" data-tool="pen" aria-label="Pen" title="Pen" aria-pressed="false">
-                <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20Z" /><path d="m13.5 7.5 3 3" /><path d="M4 20h5" /></svg>
+              <div class="tool-square" role="group" aria-label="Pen">
+                <button type="button" class="color-tool" data-tool="pen" data-color="#2563eb" aria-label="Blue pen" title="Blue pen" aria-pressed="false" style="--swatch-color: #2563eb"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-pen" /></svg></button>
+                <button type="button" class="color-tool" data-tool="pen" data-color="#111827" aria-label="Black pen" title="Black pen" aria-pressed="false" style="--swatch-color: #111827"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-pen" /></svg></button>
+                <button type="button" class="color-tool" data-tool="pen" data-color="#dc2626" aria-label="Red pen" title="Red pen" aria-pressed="false" style="--swatch-color: #dc2626"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-pen" /></svg></button>
+                <button type="button" class="color-tool" data-tool="pen" data-color="#16a34a" aria-label="Green pen" title="Green pen" aria-pressed="false" style="--swatch-color: #16a34a"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-pen" /></svg></button>
+              </div>
+              <div class="tool-square" role="group" aria-label="Laser pointer">
+                <button type="button" class="color-tool" data-tool="laser" data-color="#2563eb" aria-label="Blue laser pointer" title="Blue laser pointer" aria-pressed="false" style="--swatch-color: #2563eb"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-laser" /></svg></button>
+                <button type="button" class="color-tool" data-tool="laser" data-color="#dc2626" aria-label="Red laser pointer" title="Red laser pointer" aria-pressed="false" style="--swatch-color: #dc2626"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-laser" /></svg></button>
+                <button type="button" class="color-tool" data-tool="laser" data-color="#16a34a" aria-label="Green laser pointer" title="Green laser pointer" aria-pressed="false" style="--swatch-color: #16a34a"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-laser" /></svg></button>
+                <button type="button" class="color-tool light" data-tool="laser" data-color="#f59e0b" aria-label="Amber laser pointer" title="Amber laser pointer" aria-pressed="false" style="--swatch-color: #f59e0b"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-laser" /></svg></button>
+              </div>
+              <button type="button" class="btn tool-btn tool-tall" data-tool="eraser" aria-label="Eraser" title="Eraser (or scribble over ink with the pen)" aria-pressed="false">
+                <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 21-3.5-3.5a2.1 2.1 0 0 1 0-3L13.5 4.5a2.1 2.1 0 0 1 3 0l3 3a2.1 2.1 0 0 1 0 3L11 21H7Z" /><path d="m14 14 4 4" /><path d="M11 21h9" /></svg>
               </button>
-              <button type="button" class="btn tool-btn" data-tool="laser" aria-label="Laser pointer" title="Laser pointer" aria-pressed="false">
-                <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 19 8-8" /><path d="m3 21 3-3" /><path d="m13 11 2 2" /><circle cx="18" cy="6" r="3" /><path d="M18 1v2M18 9v2M13 6h2M21 6h2" /></svg>
-              </button>
-              <div class="drawing-tool-group eraser-group">
-                <button type="button" class="btn tool-btn" data-tool="eraser" aria-label="Eraser" title="Eraser (or scribble over ink with the pen)" aria-pressed="false">
-                  <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 21-3.5-3.5a2.1 2.1 0 0 1 0-3L13.5 4.5a2.1 2.1 0 0 1 3 0l3 3a2.1 2.1 0 0 1 0 3L11 21H7Z" /><path d="m14 14 4 4" /><path d="M11 21h9" /></svg>
-                </button>
-                <span class="tool-note">or scribble over ink</span>
-              </div>
             </div>
-            <div class="color-row">
-              <span class="color-row-label" id="color-row-label">Pen</span>
-              <div class="color-swatches" data-palette="pen" role="group" aria-label="Pen color">
-                <button type="button" class="color-swatch active" data-color-target="pen" data-color="#2563eb" aria-label="Blue pen" aria-pressed="true" style="--swatch-color: #2563eb"></button>
-                <button type="button" class="color-swatch" data-color-target="pen" data-color="#111827" aria-label="Black pen" aria-pressed="false" style="--swatch-color: #111827"></button>
-                <button type="button" class="color-swatch" data-color-target="pen" data-color="#dc2626" aria-label="Red pen" aria-pressed="false" style="--swatch-color: #dc2626"></button>
-                <button type="button" class="color-swatch" data-color-target="pen" data-color="#16a34a" aria-label="Green pen" aria-pressed="false" style="--swatch-color: #16a34a"></button>
-              </div>
-              <div class="color-swatches" data-palette="laser" hidden role="group" aria-label="Laser color">
-                <button type="button" class="color-swatch active" data-color-target="laser" data-color="#2563eb" aria-label="Blue laser" aria-pressed="true" style="--swatch-color: #2563eb"></button>
-                <button type="button" class="color-swatch" data-color-target="laser" data-color="#dc2626" aria-label="Red laser" aria-pressed="false" style="--swatch-color: #dc2626"></button>
-                <button type="button" class="color-swatch" data-color-target="laser" data-color="#16a34a" aria-label="Green laser" aria-pressed="false" style="--swatch-color: #16a34a"></button>
-              </div>
-            </div>
-            <div class="ink-mode" role="group" aria-label="Where annotations show">
-              <span class="ink-mode-label" aria-hidden="true">Ink on</span>
-              <button type="button" class="ink-mode-btn" data-annotation-mode="page" aria-pressed="false" title="Ink stays on this PDF page only">Page</button>
-              <button type="button" class="ink-mode-btn active" data-annotation-mode="label" aria-pressed="true" title="Ink is shared by all PDF pages with the same slide label (e.g. Beamer overlays)">Slide</button>
-              <button type="button" class="ink-mode-btn" data-annotation-mode="all" aria-pressed="false" title="Ink shows on every page">All pages</button>
-            </div>
+            <svg width="0" height="0" class="icon-defs" aria-hidden="true">
+              <symbol id="icon-pen" viewBox="0 0 24 24"><path d="m4 20 4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20Z" /><path d="m13.5 7.5 3 3" /></symbol>
+              <symbol id="icon-laser" viewBox="0 0 24 24"><path d="m4 20 8-8" /><circle cx="16" cy="8" r="3" /><path d="M16 1.5v2M16 12.5v2M9.5 8h2M20.5 8h2" /></symbol>
+            </svg>
           </div>
           <div class="slide-control-panel">
-            <div class="control-label">Slide</div>
             <div class="slide-controls" role="toolbar" aria-label="Slide controls">
               <div class="control-group">
-                <button type="button" id="prev-slide" class="icon-btn" title="Previous slide" aria-label="Previous slide"><span aria-hidden="true">◀</span></button>
-                <button type="button" id="next-slide" class="icon-btn" title="Next slide" aria-label="Next slide"><span aria-hidden="true">▶</span></button>
+                <button type="button" id="prev-slide" class="icon-btn" title="Previous slide (←)" aria-label="Previous slide"><span aria-hidden="true">◀</span></button>
+                <button type="button" id="next-slide" class="icon-btn" title="Next slide (→)" aria-label="Next slide"><span aria-hidden="true">▶</span></button>
               </div>
               <div class="control-group screen-group">
-                <button type="button" id="freeze-btn" class="btn toggle-btn" title="Freeze audience screens (F)" aria-pressed="false">Freeze</button>
-                <button type="button" id="black-btn" class="btn toggle-btn" title="Black out audience screens (B)" aria-pressed="false">Blackout</button>
+                <button type="button" id="freeze-btn" class="btn toggle-btn icon-key-btn" title="Freeze audience screens (F)" aria-label="Freeze audience screens" aria-keyshortcuts="F" aria-pressed="false">
+                  <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7" /><path d="m9 4 3 2 3-2M9 20l3-2 3 2" /></svg>
+                  <kbd class="key-hint">F</kbd>
+                </button>
+                <button type="button" id="black-btn" class="btn toggle-btn icon-key-btn" title="Black out audience screens (B)" aria-label="Black out audience screens" aria-keyshortcuts="B" aria-pressed="false">
+                  <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2" /><rect x="6" y="7" width="12" height="7" class="icon-fill" /><path d="M8 21h8M12 17v4" /></svg>
+                  <kbd class="key-hint">B</kbd>
+                </button>
               </div>
             </div>
-            <label class="setting-toggle" title="Let audience devices change slides with arrow keys, buttons or swipes">
-              <input type="checkbox" id="audience-nav-toggle" checked />
-              <span>Audience can change slides</span>
-            </label>
-          </div>
-          <div class="hints">
-            <span>← →</span> nav
-            <span>G</span> grid
-            <span>F</span> freeze
-            <span>B</span> black
-            <span>R</span> reset timer
-            <span>N</span> notes
-            <span>+ − 0</span> zoom
           </div>
         </section>
+      </div>
+    </div>
+
+    <div id="settings-popover" class="settings-popover" popover="auto" role="dialog" aria-label="Settings and shortcuts">
+      <div class="popover-section">
+        <div class="control-label">Ink shows on</div>
+        <div class="ink-mode" role="group" aria-label="Where annotations show">
+          <button type="button" class="ink-mode-btn" data-annotation-mode="page" aria-pressed="false" title="Ink stays on this PDF page only">This page</button>
+          <button type="button" class="ink-mode-btn active" data-annotation-mode="label" aria-pressed="true" title="Ink is shared by all PDF pages with the same slide label (e.g. Beamer overlays)">Same slide</button>
+          <button type="button" class="ink-mode-btn" data-annotation-mode="all" aria-pressed="false" title="Ink shows on every page">All pages</button>
+        </div>
+        <p class="popover-note">"Same slide" keeps ink across Beamer overlays (pages with one slide number). Switching never deletes ink.</p>
+      </div>
+      <div class="popover-section">
+        <div class="control-label">Audience</div>
+        <label class="setting-toggle" title="Let audience devices change slides with arrow keys, buttons or swipes">
+          <input type="checkbox" id="audience-nav-toggle" checked />
+          <span>Audience can change slides</span>
+        </label>
+      </div>
+      <div class="popover-section shortcut-list">
+        <div class="control-label">Keyboard</div>
+        <dl>
+          <dt>← → PgUp PgDn</dt><dd>previous / next</dd>
+          <dt>Home End</dt><dd>first / last slide</dd>
+          <dt>+ − 0</dt><dd>zoom in / out / reset</dd>
+          <dt>F</dt><dd>freeze</dd>
+          <dt>B</dt><dd>blackout</dd>
+          <dt>G</dt><dd>slide grid</dd>
+          <dt>N</dt><dd>speaker notes</dd>
+          <dt>R</dt><dd>reset timer</dd>
+        </dl>
       </div>
     </div>
 

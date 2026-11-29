@@ -418,7 +418,7 @@ body.presenter {
 .icon-btn:focus-visible,
 .zoom-level:focus-visible,
 .notes-toggle:focus-visible,
-.color-swatch:focus-visible,
+.color-tool:focus-visible,
 .ink-mode-btn:focus-visible,
 .timer-reset:focus-visible,
 .btn:focus-visible {
@@ -989,30 +989,10 @@ button.timer:focus-visible {
   border-color: #498f63;
 }
 
-.meta > .hints {
-  grid-column: 1 / -1;
-  font-size: 10px;
-  color: #5a6270;
-  text-align: left;
-  line-height: 1.8;
-  margin-top: 2px;
-}
-
 .meta > .slide-controls {
   grid-column: 1 / -1;
   justify-content: flex-end;
   padding-top: 4px;
-}
-
-.hints span {
-  display: inline-block;
-  padding: 0 5px;
-  margin: 0 1px;
-  border: 1px solid #2d323b;
-  border-radius: 3px;
-  color: #9aa3b0;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 9px;
 }
 
 /* ==========================================================================
@@ -1094,21 +1074,26 @@ button.timer:focus-visible {
 }
 
 .meta-actions {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
 }
 
 .meta-actions .btn {
+  min-width: 44px;
   min-height: 38px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  min-width: 0;
-  padding-inline: 6px;
+  gap: 5px;
+  padding-inline: 9px;
   white-space: nowrap;
   text-decoration: none;
+}
+
+.meta-actions .settings-btn {
+  margin-left: auto;
 }
 
 .meta-actions .hidden {
@@ -1116,10 +1101,6 @@ button.timer:focus-visible {
 }
 
 /* Full row, so it stands out when an update is available. */
-.meta-actions #update-btn {
-  grid-column: 1 / -1;
-}
-
 .button-icon {
   color: #d7dbe3;
   font-size: 20px;
@@ -1156,96 +1137,225 @@ button.timer:focus-visible {
   text-transform: uppercase;
 }
 
+/* Tools: hand | 2×2 pens | 2×2 lasers | eraser. The coloured buttons are
+   the tools themselves, so one tap picks tool and colour. */
 .drawing-tools {
-  --tool-btn-h: 40px;
+  --tool-cell: 34px;
   --tool-gap: 6px;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  --group-gap: 14px;
+  display: flex;
+  flex-wrap: wrap;
   align-items: stretch;
-  gap: var(--tool-gap);
+  gap: var(--tool-gap) var(--group-gap);
 }
 
-.drawing-tools .btn {
-  min-width: 0;
-  min-height: var(--tool-btn-h);
+.drawing-tools .tool-tall {
+  width: calc(var(--tool-cell) * 1.4);
+  min-height: calc(var(--tool-cell) * 2 + var(--tool-gap));
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 7px;
+  padding: 0;
 }
 
-.drawing-tool-group {
+.tool-square {
+  display: grid;
+  grid-template-columns: repeat(2, var(--tool-cell));
+  grid-template-rows: repeat(2, var(--tool-cell));
+  gap: var(--tool-gap);
+}
+
+.color-tool {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: var(--tool-cell);
+  height: var(--tool-cell);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: var(--swatch-color);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.08s ease, box-shadow 0.1s ease;
+}
+
+/* Black would vanish on the dark panel without an edge. */
+.color-tool[data-color="#111827"] {
+  border-color: #5a6270;
+}
+
+@media (hover: hover) {
+  .color-tool:hover {
+    filter: brightness(1.12);
+  }
+}
+
+.color-tool:active {
+  transform: scale(0.94);
+}
+
+.color-tool .tool-icon {
+  width: 60%;
+  height: 60%;
+  stroke: #f8fafc;
+}
+
+.color-tool.light .tool-icon {
+  stroke: #111827;
+}
+
+/* Ring in the panel colour, then a light ring: visible on every colour. */
+.color-tool.active {
+  box-shadow: 0 0 0 2px #14181d, 0 0 0 4px #e6edf3;
+}
+
+.icon-defs {
+  position: absolute;
+  overflow: hidden;
+}
+
+.control-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.control-note {
+  overflow: hidden;
+  color: #5a6270;
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Muted shortcut next to an icon. */
+.key-hint {
+  color: #7d8590;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.icon-key-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.icon-key-btn .tool-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.icon-fill {
+  fill: #d7dbe3;
+}
+
+.toggle-btn[aria-pressed="true"] .tool-icon {
+  stroke: #7fd4a0;
+}
+
+.toggle-btn[aria-pressed="true"] .icon-fill {
+  fill: #7fd4a0;
+}
+
+.toggle-btn[aria-pressed="true"] .key-hint {
+  color: #7fd4a0;
+}
+
+.btn-danger:hover {
+  border-color: #b4474b;
+  background: #2a1c1f;
+}
+
+.btn-danger:hover .tool-icon {
+  stroke: #f08a8e;
+}
+
+.btn.active .tool-icon {
+  stroke: #7fd4a0;
+}
+
+.timer-reset {
+  gap: 3px;
+}
+
+#timer-reset {
+  width: auto;
+  padding: 0 8px;
+  border-radius: 14px;
+}
+
+/* Settings popover (top layer, placed by presenter-main.js). */
+.settings-popover {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(320px, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  overflow: auto;
+  padding: 14px;
+  border: 1px solid #2d333b;
+  border-radius: 10px;
+  background: #161b22;
+  color: #d7dbe3;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  font-size: 12px;
+}
+
+.settings-popover:popover-open {
   display: flex;
   flex-direction: column;
-  min-width: 0;
+  gap: 14px;
+}
+
+.popover-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.popover-note {
+  margin: 0;
+  color: #7d8590;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.shortcut-list dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  margin: 0;
+}
+
+.shortcut-list dt {
+  color: #aeb4bf;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+}
+
+.shortcut-list dd {
+  margin: 0;
+  color: #7d8590;
 }
 
 /* Secondary tool: a smaller button plus a muted hint that together are
    exactly as tall as the other tool buttons. */
-.eraser-group {
-  gap: 2px;
-  height: var(--tool-btn-h);
-  overflow: hidden;
-}
-
-.drawing-tools .eraser-group .btn {
-  flex: 1 1 auto;
-  min-height: 0;
-  padding: 2px;
-}
-
-.eraser-group .tool-icon {
-  width: 18px;
-  height: 18px;
-}
-
-.tool-note {
-  flex: 0 0 auto;
-  overflow: hidden;
-  color: #5a6270;
-  font-size: 10px;
-  line-height: 12px;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  text-align: center;
-}
-
 /* One palette row for the pen or the laser: large, well-spaced swatches
    so a finger hits the intended colour. */
-.color-row {
-  --swatch-size: 26px;
-  --swatch-gap: 14px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: calc(var(--swatch-size) + 8px);
-}
-
-.color-row-label {
-  width: 44px;
-  color: #5a6270;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
 /* Where ink shows: page / slide label / all pages. */
 .ink-mode {
   display: flex;
   align-items: center;
   gap: 0;
-}
-
-.ink-mode-label {
-  width: 44px;
-  margin-right: 12px;
-  color: #5a6270;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  white-space: nowrap;
 }
 
 .ink-mode-btn {
@@ -1299,32 +1409,6 @@ button.timer:focus-visible {
   color: #7fd4a0;
 }
 
-.color-swatches {
-  display: flex;
-  align-items: center;
-  gap: var(--swatch-gap, 8px);
-}
-
-.color-swatches[hidden] {
-  display: none;
-}
-
-.color-swatch {
-  width: var(--swatch-size, 22px);
-  height: var(--swatch-size, 22px);
-  padding: 0;
-  border: 2px solid transparent;
-  border-radius: 50%;
-  background: var(--swatch-color);
-  box-shadow: 0 0 0 1px #8a93a3;
-  cursor: pointer;
-}
-
-.color-swatch.active {
-  border-color: #f4f7fb;
-  box-shadow: 0 0 0 1px #7fd4a0;
-}
-
 .tool-icon {
   width: 26px;
   height: 26px;
@@ -1345,33 +1429,26 @@ button.timer:focus-visible {
   border-top: 1px solid #23272e;
 }
 
-.slide-control-panel .slide-controls {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+.slide-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 12px;
 }
 
 .control-group {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 5px;
+  display: flex;
+  gap: 6px;
 }
 
 .slide-control-panel .icon-btn,
 .slide-control-panel .toggle-btn {
-  width: 100%;
-  min-width: 0;
+  min-width: 56px;
   height: 40px;
 }
 
 .slide-control-panel .icon-btn {
   font-size: 18px;
-}
-
-.meta > .hints {
-  flex: 0 0 auto;
-  margin-top: 0;
-  text-align: right;
 }
 
 @media (max-width: 1199px) {
@@ -1418,14 +1495,6 @@ button.timer:focus-visible {
     min-width: 0;
   }
 
-  .drawing-tools {
-    --tool-btn-h: 46px;
-  }
-
-  .tool-icon {
-    width: 30px;
-    height: 30px;
-  }
 }
 
 @media (max-width: 560px) {
@@ -1443,15 +1512,6 @@ button.timer:focus-visible {
 
   button.timer {
     font-size: 36px;
-  }
-
-  .drawing-tools {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-
-  .slide-control-panel .slide-controls {
-    grid-template-columns: 1fr;
   }
 
   .meta-top {
@@ -1614,13 +1674,9 @@ button.timer:focus-visible {
 /* Touch screens: bigger targets, and no keyboard hints nobody can use. */
 @media (pointer: coarse) {
   .drawing-tools {
-    --tool-btn-h: 46px;
+    --tool-cell: 44px;
     --tool-gap: 8px;
-  }
-
-  .color-row {
-    --swatch-size: 34px;
-    --swatch-gap: 22px;
+    --group-gap: 18px;
   }
 
   .slide-control-panel .icon-btn,
@@ -1637,6 +1693,10 @@ button.timer:focus-visible {
     height: 40px;
   }
 
+  .settings-popover .setting-toggle {
+    min-height: 40px;
+  }
+
   .meta-actions .btn {
     min-height: 44px;
   }
@@ -1647,8 +1707,10 @@ button.timer:focus-visible {
   }
 }
 
+
+/* Touch-only screens have no keyboard: hide the shortcut hints. */
 @media (hover: none) and (pointer: coarse) {
-  .meta > .hints {
+  .key-hint {
     display: none;
   }
 }
