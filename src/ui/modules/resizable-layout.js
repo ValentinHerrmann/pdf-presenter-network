@@ -44,17 +44,6 @@ function loadPersisted() {
 
 const DIVIDER_PX = 10;
 
-// Natural height of a flex column's content, independent of how tall the
-// element currently is (scrollHeight would report the stretched height).
-function contentHeight(el) {
-  const style = window.getComputedStyle(el);
-  const children = [...el.children].filter((child) => child.offsetHeight > 0);
-  const gap = parseFloat(style.rowGap) || 0;
-  const padding = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
-  const border = (parseFloat(style.borderTopWidth) || 0) + (parseFloat(style.borderBottomWidth) || 0);
-  const sum = children.reduce((total, child) => total + child.offsetHeight, 0);
-  return Math.ceil(sum + gap * Math.max(0, children.length - 1) + padding + border);
-}
 const KEY_STEP_PCT = 2;
 const KEY_STEP_LARGE_PCT = 10;
 
@@ -65,8 +54,8 @@ export function createResizableLayout({
   rowDividerLeftEl,
   rightColEl,
   rowDividerRightEl,
-  // Content below the right row divider that must never be cut off.
-  minBottomRightEl = null,
+  // Height (px) the content below the right row divider needs at least.
+  minBottomRightPx = null,
   onResize,
 }) {
   const persisted = loadPersisted();
@@ -77,8 +66,8 @@ export function createResizableLayout({
   // Largest top share that still leaves the bottom content its full height.
   function maxRowTopRightPct() {
     const height = rightColEl.getBoundingClientRect().height;
-    if (!minBottomRightEl || height <= 0) return MAX_PCT;
-    const needed = contentHeight(minBottomRightEl) + DIVIDER_PX;
+    if (!minBottomRightPx || height <= 0) return MAX_PCT;
+    const needed = minBottomRightPx() + DIVIDER_PX;
     return Math.max(MIN_PCT, Math.min(MAX_PCT, ((height - needed) / height) * 100));
   }
 
@@ -217,11 +206,10 @@ export function createResizableLayout({
     apply();
   }
   window.addEventListener("resize", reclamp);
-  if (minBottomRightEl && typeof ResizeObserver === "function") {
-    new ResizeObserver(reclamp).observe(minBottomRightEl);
-  }
 
   apply();
   // Layout is final only after fonts/styles settle.
   window.requestAnimationFrame(reclamp);
+  // Callers re-check when the content's minimum height changes.
+  return { reclamp };
 }

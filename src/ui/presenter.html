@@ -68,79 +68,120 @@
         </section>
         <div class="divider-row" id="divider-row-right" role="separator" aria-orientation="horizontal" aria-label="Resize right column rows"></div>
         <section class="meta">
-          <div class="meta-top">
-            <div class="timer-row">
-              <button type="button" id="timer" class="timer" title="Click to pause / resume (R to reset)" aria-label="Timer — click to pause or resume">00:00</button>
-              <button type="button" id="timer-reset" class="timer-reset" title="Reset timer (R)" aria-label="Reset timer" aria-keyshortcuts="R"><span aria-hidden="true">↺</span><kbd class="key-hint">R</kbd></button>
-              <span class="slide-timer" title="Time on current slide"><span class="slide-timer-label">Slide</span><span id="slide-timer-value" aria-label="Time on current slide">00:00</span></span>
-              <button type="button" id="slide-timer-reset" class="timer-reset" title="Reset slide timer" aria-label="Reset slide timer"><span aria-hidden="true">↺</span></button>
-            </div>
-            <div class="slide-status">
-              <span class="counter" id="counter">– / –</span>
-              <span class="pdf-name" id="pdf-name" title=""></span>
-            </div>
-          </div>
-          <div class="meta-actions">
-            <a id="back-to-list" class="btn icon-key-btn hidden" href="/list" title="Back to all PDFs" aria-label="Back to all PDFs">
-              <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6h10M10 12h10M10 18h10" /><path d="M6 8 2 12l4 4" /></svg>
-            </a>
-            <button type="button" id="grid-btn" class="btn icon-key-btn" title="Slide grid (G)" aria-label="Show slide grid" aria-keyshortcuts="G">
-              <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg>
-              <kbd class="key-hint">G</kbd>
-            </button>
-            <button type="button" id="open-audience" class="btn icon-key-btn" title="Open audience view (new tab)" aria-label="Open audience view">
-              <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5" /><path d="M15 3h6v6" /><path d="m10 14 11-11" /></svg>
-            </button>
-            <button type="button" id="stop-presenting" class="btn icon-key-btn btn-danger hidden" title="Stop presenting: audience screens show the waiting page and close" aria-label="Stop presenting">
-              <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><rect x="9" y="9" width="6" height="6" rx="1" /></svg>
-            </button>
-            <button type="button" id="update-btn" class="btn btn-primary hidden">Update</button>
-            <button type="button" id="settings-btn" class="btn icon-key-btn settings-btn" popovertarget="settings-popover" title="Settings and shortcuts" aria-label="Settings and shortcuts">
-              <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
-            </button>
-          </div>
-          <div class="tool-section">
-            <div class="control-label"><span>Tools</span><span class="control-note">scribble over ink to erase</span></div>
-            <div class="drawing-tools" role="toolbar" aria-label="Drawing tools">
-              <button type="button" class="btn tool-btn tool-tall active" data-tool="link" aria-label="Pointer: follow links, swipe, pan" title="Pointer: follow links, swipe, pan" aria-pressed="true">
-                <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V5a2 2 0 0 1 4 0v4h1V3a2 2 0 1 1 4 0v6h1V5a2 2 0 1 1 4 0v9c0 4-3 7-7 7h-2c-2 0-3-1-4-2l-4-5a2 2 0 0 1 3-3l2 2Z" /></svg>
-              </button>
-              <div class="tool-square" role="group" aria-label="Pen">
-                <button type="button" class="color-tool" data-tool="pen" data-color="#2563eb" aria-label="Blue pen" title="Blue pen" aria-pressed="false" style="--swatch-color: #2563eb"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-pen" /></svg></button>
-                <button type="button" class="color-tool" data-tool="pen" data-color="#111827" aria-label="Black pen" title="Black pen" aria-pressed="false" style="--swatch-color: #111827"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-pen" /></svg></button>
-                <button type="button" class="color-tool" data-tool="pen" data-color="#dc2626" aria-label="Red pen" title="Red pen" aria-pressed="false" style="--swatch-color: #dc2626"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-pen" /></svg></button>
-                <button type="button" class="color-tool" data-tool="pen" data-color="#16a34a" aria-label="Green pen" title="Green pen" aria-pressed="false" style="--swatch-color: #16a34a"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-pen" /></svg></button>
+          <div class="meta-inner">
+            <div class="meta-top">
+              <div class="timer-row">
+                <button type="button" id="timer" class="timer" title="Click to pause / resume (R to reset)" aria-label="Timer — click to pause or resume">00:00</button>
+                <button type="button" id="timer-reset" class="timer-reset" title="Reset timer (R)" aria-label="Reset timer" aria-keyshortcuts="R"><span aria-hidden="true">↺</span><kbd class="key-hint">R</kbd></button>
+                <span class="slide-timer" title="Time on current slide"><span class="slide-timer-label">Slide</span><span id="slide-timer-value" aria-label="Time on current slide">00:00</span></span>
+                <button type="button" id="slide-timer-reset" class="timer-reset" title="Reset slide timer" aria-label="Reset slide timer"><span aria-hidden="true">↺</span></button>
               </div>
-              <div class="tool-square" role="group" aria-label="Laser pointer">
-                <button type="button" class="color-tool" data-tool="laser" data-color="#2563eb" aria-label="Blue laser pointer" title="Blue laser pointer" aria-pressed="false" style="--swatch-color: #2563eb"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-laser" /></svg></button>
-                <button type="button" class="color-tool" data-tool="laser" data-color="#dc2626" aria-label="Red laser pointer" title="Red laser pointer" aria-pressed="false" style="--swatch-color: #dc2626"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-laser" /></svg></button>
-                <button type="button" class="color-tool" data-tool="laser" data-color="#16a34a" aria-label="Green laser pointer" title="Green laser pointer" aria-pressed="false" style="--swatch-color: #16a34a"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-laser" /></svg></button>
-                <button type="button" class="color-tool light" data-tool="laser" data-color="#f59e0b" aria-label="Amber laser pointer" title="Amber laser pointer" aria-pressed="false" style="--swatch-color: #f59e0b"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-laser" /></svg></button>
+              <div class="slide-status">
+                <span class="counter" id="counter">– / –</span>
+                <span class="pdf-name" id="pdf-name" title=""></span>
               </div>
-              <button type="button" class="btn tool-btn tool-tall" data-tool="eraser" aria-label="Eraser" title="Eraser (or scribble over ink with the pen)" aria-pressed="false">
-                <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 21-3.5-3.5a2.1 2.1 0 0 1 0-3L13.5 4.5a2.1 2.1 0 0 1 3 0l3 3a2.1 2.1 0 0 1 0 3L11 21H7Z" /><path d="m14 14 4 4" /><path d="M11 21h9" /></svg>
-              </button>
             </div>
-            <svg width="0" height="0" class="icon-defs" aria-hidden="true">
-              <symbol id="icon-pen" viewBox="0 0 24 24"><path d="m4 20 4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20Z" /><path d="m13.5 7.5 3 3" /></symbol>
-              <symbol id="icon-laser" viewBox="0 0 24 24"><path d="m4 20 8-8" /><circle cx="16" cy="8" r="3" /><path d="M16 1.5v2M16 12.5v2M9.5 8h2M20.5 8h2" /></symbol>
-            </svg>
-          </div>
-          <div class="slide-control-panel">
-            <div class="slide-controls" role="toolbar" aria-label="Slide controls">
-              <div class="control-group">
-                <button type="button" id="prev-slide" class="icon-btn" title="Previous slide (←)" aria-label="Previous slide"><span aria-hidden="true">◀</span></button>
-                <button type="button" id="next-slide" class="icon-btn" title="Next slide (→)" aria-label="Next slide"><span aria-hidden="true">▶</span></button>
+            <div class="meta-actions">
+              <div class="cap-item">
+                <a id="back-to-list" class="btn icon-key-btn hidden" href="/list" title="Back to all PDFs" aria-label="Back to all PDFs">
+                  <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6h10M10 12h10M10 18h10" /><path d="M6 8 2 12l4 4" /></svg>
+                </a>
+                <span class="cap" aria-hidden="true">PDFs</span>
               </div>
-              <div class="control-group screen-group">
-                <button type="button" id="freeze-btn" class="btn toggle-btn icon-key-btn" title="Freeze audience screens (F)" aria-label="Freeze audience screens" aria-keyshortcuts="F" aria-pressed="false">
-                  <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7" /><path d="m9 4 3 2 3-2M9 20l3-2 3 2" /></svg>
-                  <kbd class="key-hint">F</kbd>
+              <div class="cap-item">
+                <button type="button" id="grid-btn" class="btn icon-key-btn" title="Slide grid (G)" aria-label="Show slide grid" aria-keyshortcuts="G">
+                  <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg>
+                  <kbd class="key-hint">G</kbd>
                 </button>
-                <button type="button" id="black-btn" class="btn toggle-btn icon-key-btn" title="Black out audience screens (B)" aria-label="Black out audience screens" aria-keyshortcuts="B" aria-pressed="false">
-                  <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2" /><rect x="6" y="7" width="12" height="7" class="icon-fill" /><path d="M8 21h8M12 17v4" /></svg>
-                  <kbd class="key-hint">B</kbd>
+                <span class="cap" aria-hidden="true">Grid</span>
+              </div>
+              <div class="cap-item">
+                <button type="button" id="open-audience" class="btn icon-key-btn" title="Open audience view (new tab)" aria-label="Open audience view">
+                  <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5" /><path d="M15 3h6v6" /><path d="m10 14 11-11" /></svg>
                 </button>
+                <span class="cap" aria-hidden="true">Audience</span>
+              </div>
+              <div class="cap-item">
+                <button type="button" id="stop-presenting" class="btn icon-key-btn btn-danger hidden" title="Stop presenting: audience screens show the waiting page and close" aria-label="Stop presenting">
+                  <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><rect x="9" y="9" width="6" height="6" rx="1" /></svg>
+                </button>
+                <span class="cap" aria-hidden="true">Stop</span>
+              </div>
+              <button type="button" id="update-btn" class="btn btn-primary hidden">Update</button>
+              <div class="cap-item settings-item">
+                <button type="button" id="settings-btn" class="btn icon-key-btn settings-btn" popovertarget="settings-popover" title="Settings and shortcuts" aria-label="Settings and shortcuts">
+                  <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
+                </button>
+                <span class="cap" aria-hidden="true">Settings</span>
+              </div>
+            </div>
+            <div class="tool-section">
+              <div class="drawing-tools" role="toolbar" aria-label="Drawing tools">
+                <div class="cap-item">
+                  <span class="cap" aria-hidden="true">Navigate</span>
+                  <button type="button" class="btn tool-btn tool-tall active" data-tool="link" aria-label="Pointer: follow links, swipe, pan" title="Pointer: follow links, swipe, pan" aria-pressed="true">
+                    <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V5a2 2 0 0 1 4 0v4h1V3a2 2 0 1 1 4 0v6h1V5a2 2 0 1 1 4 0v9c0 4-3 7-7 7h-2c-2 0-3-1-4-2l-4-5a2 2 0 0 1 3-3l2 2Z" /></svg>
+                  </button>
+                </div>
+                <div class="cap-item">
+                  <span class="cap" aria-hidden="true">Pen</span>
+                  <div class="tool-square" role="group" aria-label="Pen">
+                    <button type="button" class="color-tool" data-tool="pen" data-color="#2563eb" aria-label="Blue pen" title="Blue pen" aria-pressed="false" style="--swatch-color: #2563eb"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-pen" /></svg></button>
+                    <button type="button" class="color-tool" data-tool="pen" data-color="#111827" aria-label="Black pen" title="Black pen" aria-pressed="false" style="--swatch-color: #111827"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-pen" /></svg></button>
+                    <button type="button" class="color-tool" data-tool="pen" data-color="#dc2626" aria-label="Red pen" title="Red pen" aria-pressed="false" style="--swatch-color: #dc2626"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-pen" /></svg></button>
+                    <button type="button" class="color-tool" data-tool="pen" data-color="#16a34a" aria-label="Green pen" title="Green pen" aria-pressed="false" style="--swatch-color: #16a34a"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-pen" /></svg></button>
+                  </div>
+                </div>
+                <div class="cap-item">
+                  <span class="cap" aria-hidden="true">Laser</span>
+                  <div class="tool-square" role="group" aria-label="Laser pointer">
+                    <button type="button" class="color-tool" data-tool="laser" data-color="#2563eb" aria-label="Blue laser pointer" title="Blue laser pointer" aria-pressed="false" style="--swatch-color: #2563eb"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-laser" /></svg></button>
+                    <button type="button" class="color-tool" data-tool="laser" data-color="#dc2626" aria-label="Red laser pointer" title="Red laser pointer" aria-pressed="false" style="--swatch-color: #dc2626"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-laser" /></svg></button>
+                    <button type="button" class="color-tool" data-tool="laser" data-color="#16a34a" aria-label="Green laser pointer" title="Green laser pointer" aria-pressed="false" style="--swatch-color: #16a34a"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-laser" /></svg></button>
+                    <button type="button" class="color-tool light" data-tool="laser" data-color="#f59e0b" aria-label="Amber laser pointer" title="Amber laser pointer" aria-pressed="false" style="--swatch-color: #f59e0b"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-laser" /></svg></button>
+                  </div>
+                </div>
+                <div class="cap-item">
+                  <span class="cap" aria-hidden="true">Erase</span>
+                  <button type="button" class="btn tool-btn tool-tall" data-tool="eraser" aria-label="Eraser" title="Eraser (or scribble over ink with the pen)" aria-pressed="false">
+                    <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 21-3.5-3.5a2.1 2.1 0 0 1 0-3L13.5 4.5a2.1 2.1 0 0 1 3 0l3 3a2.1 2.1 0 0 1 0 3L11 21H7Z" /><path d="m14 14 4 4" /><path d="M11 21h9" /></svg>
+                  </button>
+                </div>
+              </div>
+              <p class="control-note">Tip: scribble over ink with a pen to erase it</p>
+              <svg width="0" height="0" class="icon-defs" aria-hidden="true">
+                <symbol id="icon-pen" viewBox="0 0 24 24"><path d="m4 20 4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20Z" /><path d="m13.5 7.5 3 3" /></symbol>
+                <symbol id="icon-laser" viewBox="0 0 24 24"><path d="m4 20 8-8" /><circle cx="16" cy="8" r="3" /><path d="M16 1.5v2M16 12.5v2M9.5 8h2M20.5 8h2" /></symbol>
+              </svg>
+            </div>
+            <div class="slide-control-panel">
+              <div class="slide-controls" role="toolbar" aria-label="Slide controls">
+                <div class="control-group">
+                  <div class="cap-item">
+                    <button type="button" id="prev-slide" class="icon-btn" title="Previous slide (←)" aria-label="Previous slide"><span aria-hidden="true">◀</span></button>
+                    <span class="cap" aria-hidden="true">Back</span>
+                  </div>
+                  <div class="cap-item">
+                    <button type="button" id="next-slide" class="icon-btn" title="Next slide (→)" aria-label="Next slide"><span aria-hidden="true">▶</span></button>
+                    <span class="cap" aria-hidden="true">Next</span>
+                  </div>
+                </div>
+                <div class="control-group screen-group">
+                  <div class="cap-item">
+                    <button type="button" id="freeze-btn" class="btn toggle-btn icon-key-btn" title="Freeze audience screens (F)" aria-label="Freeze audience screens" aria-keyshortcuts="F" aria-pressed="false">
+                      <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7" /><path d="m9 4 3 2 3-2M9 20l3-2 3 2" /></svg>
+                      <kbd class="key-hint">F</kbd>
+                    </button>
+                    <span class="cap" aria-hidden="true">Freeze</span>
+                  </div>
+                  <div class="cap-item">
+                    <button type="button" id="black-btn" class="btn toggle-btn icon-key-btn" title="Black out audience screens (B)" aria-label="Black out audience screens" aria-keyshortcuts="B" aria-pressed="false">
+                      <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2" /><rect x="6" y="7" width="12" height="7" class="icon-fill" /><path d="M8 21h8M12 17v4" /></svg>
+                      <kbd class="key-hint">B</kbd>
+                    </button>
+                    <span class="cap" aria-hidden="true">Blackout</span>
+                  </div>
+                </div>
               </div>
             </div>
           </div>

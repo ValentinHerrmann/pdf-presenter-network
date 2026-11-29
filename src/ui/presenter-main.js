@@ -16,6 +16,7 @@ import { wireImportExport } from "./modules/import-export.js";
 import { createRecordingDialog } from "./modules/recording-dialog.js";
 import { createRecorder } from "./modules/recording.js";
 import { createResizableLayout } from "./modules/resizable-layout.js";
+import { createConsoleScale } from "./modules/console-scale.js";
 import { createGridView } from "./modules/grid-view.js";
 import { createWebSocketTransport } from "./modules/websocket.js";
 import { createOverlay } from "./modules/overlay.js";
@@ -534,19 +535,30 @@ export async function initPresenter() {
   if (gridBtn) gridBtn.addEventListener("click", () => gridView.open());
 
   // ---- Resizable layout dividers ----
-  createResizableLayout({
+  let consoleScale = null;
+  const layout = createResizableLayout({
     layoutEl: document.querySelector(".layout"),
     colDividerEl: document.getElementById("divider-col"),
     leftColEl: document.querySelector(".col-left"),
     rowDividerLeftEl: document.getElementById("divider-row-left"),
     rightColEl: document.querySelector(".col-right"),
     rowDividerRightEl: document.getElementById("divider-row-right"),
-    minBottomRightEl: document.querySelector(".meta"),
+    minBottomRightPx: () => consoleScale?.minHeight() ?? 0,
     onResize: () => {
       show(currentSlide);
       overlay.resize();
       slideViewport.resize();
     },
+  });
+
+  // The console's controls grow with the space it gets (wider right column,
+  // or the row divider dragged up).
+  const stackedQuery = window.matchMedia("(max-width: 1199px)");
+  consoleScale = createConsoleScale({
+    container: document.querySelector(".meta"),
+    content: document.querySelector(".meta-inner"),
+    isStacked: () => stackedQuery.matches,
+    onFit: () => layout.reclamp(),
   });
 
   await show(1);
