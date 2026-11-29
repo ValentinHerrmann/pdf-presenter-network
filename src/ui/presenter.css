@@ -217,7 +217,9 @@ body.presenter {
 .col-right {
   grid-column: 3;
   min-width: 360px;
-  grid-template-rows: minmax(180px, var(--row-top-right, 60%)) 10px minmax(330px, 1fr);
+  /* The console row is never smaller than its content: the slide preview
+     above gives way instead (resizable-layout.js also clamps the divider). */
+  grid-template-rows: minmax(180px, var(--row-top-right, 60%)) 10px minmax(min-content, 1fr);
 }
 
 .current {
@@ -242,7 +244,6 @@ body.presenter {
 .meta {
   grid-row: 3;
   min-width: 340px;
-  min-height: 330px;
 }
 
 /* Draggable split handles. Visual is a small green grip centered in the
@@ -257,6 +258,7 @@ body.presenter {
   cursor: col-resize;
   position: relative;
   background: transparent;
+  touch-action: none;
 }
 .divider-col::before {
   content: "";
@@ -271,6 +273,7 @@ body.presenter {
   transition: background 0.1s ease, height 0.1s ease;
 }
 .divider-col:hover::before,
+.divider-col:focus-visible::before,
 .divider-col.dragging::before {
   background: #7fd4a0;
   height: 64px;
@@ -281,6 +284,28 @@ body.presenter {
   cursor: row-resize;
   position: relative;
   background: transparent;
+  touch-action: none;
+}
+
+.divider-col:focus-visible,
+.divider-row:focus-visible {
+  outline: none;
+}
+
+/* Fingers need more than the 10px track: widen the hit area invisibly. */
+@media (pointer: coarse) {
+  .divider-col::after,
+  .divider-row::after {
+    content: "";
+    position: absolute;
+    z-index: 5;
+  }
+  .divider-col::after {
+    inset: 0 -9px;
+  }
+  .divider-row::after {
+    inset: -9px 0;
+  }
 }
 .divider-row::before {
   content: "";
@@ -295,6 +320,7 @@ body.presenter {
   transition: background 0.1s ease, width 0.1s ease;
 }
 .divider-row:hover::before,
+.divider-row:focus-visible::before,
 .divider-row.dragging::before {
   background: #7fd4a0;
   width: 64px;
@@ -360,6 +386,9 @@ body.presenter {
 .icon-btn:focus-visible,
 .zoom-level:focus-visible,
 .notes-toggle:focus-visible,
+.color-swatch:focus-visible,
+.ink-mode-btn:focus-visible,
+.timer-reset:focus-visible,
 .btn:focus-visible {
   outline: 2px solid #7fd4a0;
   outline-offset: 2px;
@@ -1097,14 +1126,20 @@ button.timer:focus-visible {
 }
 
 .drawing-tools {
+  /* Swatch size drives the height of a pen/laser group; the eraser group
+     is sized from the same values so it is never taller. */
+  --tool-btn-h: 38px;
+  --swatch-size: 22px;
+  --tool-gap: 5px;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 5px;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 0.85fr);
+  align-items: start;
+  gap: var(--tool-gap);
 }
 
 .drawing-tools .btn {
   min-width: 0;
-  min-height: 38px;
+  min-height: var(--tool-btn-h);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1114,8 +1149,107 @@ button.timer:focus-visible {
 .drawing-tool-group {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: var(--tool-gap);
   min-width: 0;
+}
+
+/* Secondary tool: smaller button plus a muted hint, never taller than the
+   pen/laser groups next to it. */
+.eraser-group {
+  gap: 3px;
+  max-height: calc(var(--tool-btn-h) + var(--tool-gap) + var(--swatch-size));
+  overflow: hidden;
+}
+
+.drawing-tools .eraser-group .btn {
+  min-height: 0;
+  height: calc(var(--tool-btn-h) - 8px);
+  padding: 4px;
+}
+
+.eraser-group .tool-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.tool-note {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  color: #5a6270;
+  font-size: 10px;
+  line-height: 1.2;
+  text-align: center;
+}
+
+/* Where ink shows: page / slide label / all pages. */
+.ink-mode {
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+
+.ink-mode-label {
+  margin-right: 8px;
+  color: #5a6270;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.ink-mode-btn {
+  appearance: none;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid #2d333b;
+  background: #1d222a;
+  color: #aeb4bf;
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ink-mode-btn + .ink-mode-btn {
+  border-left-width: 0;
+}
+
+.ink-mode-btn:first-of-type {
+  border-radius: 4px 0 0 4px;
+}
+
+.ink-mode-btn:last-of-type {
+  border-radius: 0 4px 4px 0;
+}
+
+.ink-mode-btn:hover {
+  background: #252b35;
+}
+
+.ink-mode-btn.active {
+  background: #1f3a2b;
+  border-color: #7fd4a0;
+  color: #7fd4a0;
+}
+
+.ink-mode-btn.active + .ink-mode-btn {
+  border-left: 1px solid #7fd4a0;
+}
+
+.ink-mode-btn:has(+ .ink-mode-btn.active) {
+  border-right-color: #7fd4a0;
+}
+
+.toggle-btn[aria-pressed="true"] {
+  background: #1f3a2b;
+  border-color: #7fd4a0;
+  color: #7fd4a0;
 }
 
 .color-swatches {
@@ -1125,8 +1259,8 @@ button.timer:focus-visible {
 }
 
 .color-swatch {
-  width: 22px;
-  height: 22px;
+  width: var(--swatch-size, 22px);
+  height: var(--swatch-size, 22px);
   padding: 0;
   border: 2px solid transparent;
   border-radius: 50%;
@@ -1162,7 +1296,7 @@ button.timer:focus-visible {
 
 .slide-control-panel .slide-controls {
   display: grid;
-  grid-template-columns: 1fr 1.35fr;
+  grid-template-columns: 1fr 1fr 1.35fr;
   gap: 8px;
 }
 
@@ -1228,17 +1362,18 @@ button.timer:focus-visible {
     grid-template-rows: minmax(220px, 45vh) 10px auto;
   }
 
-  .divider-col {
+  /* Stacked layout uses fixed row heights, so the splits do nothing here. */
+  .divider-col,
+  .divider-row {
     display: none;
   }
 
   .meta {
     min-width: 0;
-    min-height: 330px;
   }
 
-  .drawing-tools .btn {
-    min-height: 48px;
+  .drawing-tools {
+    --tool-btn-h: 48px;
   }
 
   .tool-icon {
@@ -1266,6 +1401,10 @@ button.timer:focus-visible {
 
   .drawing-tools {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .eraser-group {
+    max-height: none;
   }
 
   .slide-control-panel .slide-controls {
@@ -1427,4 +1566,32 @@ button.timer:focus-visible {
 
 .laser-dot.hidden {
   display: none;
+}
+
+/* Touch screens: bigger targets, and no keyboard hints nobody can use. */
+@media (pointer: coarse) {
+  .drawing-tools {
+    --tool-btn-h: 44px;
+    --swatch-size: 28px;
+    --tool-gap: 6px;
+  }
+
+  .ink-mode-btn {
+    height: 40px;
+  }
+
+  .meta-actions .btn {
+    min-height: 44px;
+  }
+
+  .timer-reset {
+    min-width: 40px;
+    min-height: 40px;
+  }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .meta > .hints {
+    display: none;
+  }
 }
