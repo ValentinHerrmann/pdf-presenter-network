@@ -23,6 +23,8 @@ interface Stroke {
   points: Point[];
   color: string;
   width: number;
+  /** Translucent marker ink, drawn beneath pen ink. */
+  highlight?: boolean;
 }
 
 interface SyncState {
@@ -55,6 +57,7 @@ interface ClientMessage {
   points?: unknown;
   color?: unknown;
   width?: unknown;
+  highlight?: unknown;
   scale?: unknown;
   offsetX?: unknown;
   offsetY?: unknown;
@@ -275,6 +278,7 @@ export function attachSyncServer(server: Server): SyncServer {
             points: message.points,
             color: message.color,
             width: message.width,
+            ...(message.highlight === true ? { highlight: true } : {}),
           };
           const index = strokes.findIndex((item) => item.id === message.id);
           if (index >= 0) strokes[index] = stroke;
