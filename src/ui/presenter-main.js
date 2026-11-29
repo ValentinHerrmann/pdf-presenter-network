@@ -544,6 +544,7 @@ export async function initPresenter() {
     rightColEl: document.querySelector(".col-right"),
     rowDividerRightEl: document.getElementById("divider-row-right"),
     minBottomRightPx: () => consoleScale?.minHeight() ?? 0,
+    idealBottomRightPx: () => consoleScale?.idealHeight() ?? 0,
     onResize: () => {
       show(currentSlide);
       overlay.resize();

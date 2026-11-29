@@ -20,6 +20,7 @@ export function createConsoleScale({
 }) {
   let scale = 1;
   let naturalHeight = 0;
+  let idealHeight = 0;
   let padY = 0;
   let fitting = false;
 
@@ -43,6 +44,8 @@ export function createConsoleScale({
     const preferred = measure(null).width || 1;
     // Unscaled content at the full width: the console's minimum height.
     naturalHeight = measure(availW).height;
+    // Smallest console height at which the controls reach the largest scale.
+    idealHeight = measure(availW / maxScale).height * maxScale;
 
     let next = Math.min(stacked ? stackedMaxScale : maxScale, availW / preferred);
     if (!stacked) {
@@ -89,6 +92,7 @@ export function createConsoleScale({
     fit,
     scale: () => scale,
     // Height the console needs so the unscaled content is not cut off.
+    idealHeight: () => Math.ceil(idealHeight + padY),
     minHeight: () => Math.ceil(naturalHeight + padY),
   };
 }
